@@ -1,0 +1,149 @@
+import { describe, expect, it } from 'vitest';
+import {
+  DESIGN_SYSTEM_META,
+  UI_STYLE_NAMES,
+  buildDesignSystemCss,
+  getDesignSystemKey
+} from '../shared/design-systems';
+import { buildUniversalRouteRegistry } from '../shared/route-registry';
+import { matchSiteRoute } from '../src/site-kit/routeMatcher';
+import { buildSiteRuntimeData } from '../shared/site-runtime';
+import { getRecommendedCustomization, normalizeCustomization } from '../src/styles/tokens';
+import { RequirementValidatorService } from '../server/services/requirement-validator.service';
+import type { ProjectSpecification } from '../src/types/buildex';
+
+const SAMPLE_LMS_SPEC: ProjectSpecification = {
+  websiteName: 'Sprout Learning Management System',
+  category: 'Education',
+  purpose: 'Multi-role academic learning workspace for courses, assignments, assessments, attendance, and grades.',
+  targetAudience: 'Students, teachers, and college administration',
+  userRoles: ['Student', 'Teacher', 'Management / Administrator'],
+  mainFeatures: ['Course Management', 'Assignments', 'Assessments', 'Attendance', 'Gradebook'],
+  expectedPages: ['Student Dashboard', 'Teacher Dashboard', 'Assignments', 'Assessments', 'Attendance', 'Gradebook', 'Login'],
+  designDirection: 'Clean white surfaces with emerald accents',
+  uiComponents: ['Sidebar', 'KPI Cards', 'Tables'],
+  navigationStructure: 'Role-based sidebar navigation',
+  interactions: ['Search', 'Filters', 'Forms', 'Quizzes'],
+  backendRequirements: 'REST API',
+  databaseRequirements: 'SQLite',
+  authenticationRequirements: 'Role-based login',
+  technicalPreferences: 'React + TypeScript',
+  clarifications: []
+};
+
+describe('BUILDEX 15 Visual Design Systems & Single-Source-of-Truth Runtime', () => {
+  it('defines all 15 required UI Design Systems cleanly', () => {
+    expect(DESIGN_SYSTEM_META).toHaveLength(15);
+    expect(UI_STYLE_NAMES).toEqual([
+      'Modern Minimal',
+      'Glassmorphism',
+      'Neumorphism',
+      'Bento Grid',
+      'Editorial',
+      'Luxury',
+      'Corporate',
+      'Creative',
+      'Brutalist',
+      'Material Design',
+      'Soft UI',
+      'Flat Design',
+      'Gradient Design',
+      'Dashboard UI',
+      'Dark Design'
+    ]);
+  });
+
+  it('produces genuinely distinct CSS layouts, interactions & surface rules across systems', () => {
+    const base = getRecommendedCustomization('Education', SAMPLE_LMS_SPEC);
+    const outputs = new Map<string, string>();
+
+    for (const styleName of UI_STYLE_NAMES) {
+      const cfg = normalizeCustomization({
+        ...base,
+        uiDesign: { ...base.uiDesign, style: styleName }
+      }, SAMPLE_LMS_SPEC);
+      const css = buildDesignSystemCss(cfg);
+      outputs.set(styleName, css);
+      expect(css).toContain(`Active System: ${styleName}`);
+    }
+
+    // Ensure every design system generates distinct rules (never identical output)
+    expect(new Set(outputs.values()).size).toBe(15);
+    expect(outputs.get('Brutalist')).toContain('border-radius: 0px');
+    expect(outputs.get('Glassmorphism')).toContain('backdrop-filter: blur(');
+    expect(outputs.get('Dark Design')).toContain('#0B0F19');
+    expect(outputs.get('Editorial')).toContain('bx-editorial-rule');
+    expect(outputs.get('Bento Grid')).toContain('bx-bento-lead');
+    expect(getDesignSystemKey('Minimalist SaaS')).toBe('modern-minimal');
+  });
+
+  it('preserves user pages, multi-role LMS identity & blocks generic SaaS leakage in runtime', () => {
+    const cust = getRecommendedCustomization('Education', SAMPLE_LMS_SPEC);
+    cust.pages.push({
+      id: 'pg_custom_research',
+      slug: '/research-portal',
+      name: 'Research Portal',
+      purpose: 'Student research labs & thesis uploads',
+      enabled: true,
+      isCustom: true,
+      sections: ['Publication Index', 'Lab Hours'],
+      category: 'Custom Pages'
+    });
+
+    const runtime = buildSiteRuntimeData(SAMPLE_LMS_SPEC, cust);
+    expect(runtime.siteMeta.isLms).toBe(true);
+    expect(runtime.siteMeta.userRoles).toContain('Teacher');
+    expect(runtime.routes.some(r => r.slug === '/research-portal' && r.isCustom)).toBe(true);
+    expect(runtime.routes.some(r => r.slug === '/pricing')).toBe(false);
+
+    const catalogJson = JSON.stringify(runtime.catalogItems);
+    expect(catalogJson).not.toMatch(/Workflow Automation Pipeline|Live Team Telemetry|Composable API Gateway/i);
+
+    const validator = RequirementValidatorService.getInstance();
+    const report = validator.validateBeforeGeneration(SAMPLE_LMS_SPEC, cust);
+    expect(report.passed).toBe(true);
+    expect(report.unrelatedLeakage).toHaveLength(0);
+  });
+
+  it('prevents 404 on /, handles trailing slashes, dynamic routes, and isolates categories safely', () => {
+    // 1. Site whose homepage is NOT literally '/' (e.g. LMS /student-dashboard or Blog /articles)
+    const custNoSlash = getRecommendedCustomization('Education', SAMPLE_LMS_SPEC);
+    custNoSlash.pages = custNoSlash.pages.filter((p) => p.slug !== '/');
+    const regLms = buildUniversalRouteRegistry(SAMPLE_LMS_SPEC, custNoSlash);
+    expect(regLms.homepageSlug).toBe('/student-dashboard');
+    expect(regLms.dynamicRoutes.some((d) => d.pattern === '/courses/:id')).toBe(true);
+    expect(regLms.dynamicRoutes.some((d) => d.pattern === '/products/:id')).toBe(false);
+
+    // Root '/' resolves safely to Homepage WITHOUT 404!
+    const rootRes = matchSiteRoute('/', regLms.routes, regLms.dynamicRoutes, regLms.homepageSlug);
+    expect(rootRes.matched).toBe(true);
+    expect(rootRes.is404).toBe(false);
+    expect(rootRes.isHomepage).toBe(true);
+
+    // Trailing slash + uppercase path resolves cleanly
+    const trailingRes = matchSiteRoute('/Assignments/', regLms.routes, regLms.dynamicRoutes, regLms.homepageSlug);
+    expect(trailingRes.matched).toBe(true);
+    expect(trailingRes.is404).toBe(false);
+    expect(trailingRes.resolvedSlug).toBe('/assignments');
+
+    // Parameterized course route resolves dynamically
+    const dynCourse = matchSiteRoute('/courses/cs301', regLms.routes, regLms.dynamicRoutes, regLms.homepageSlug);
+    expect(dynCourse.matched).toBe(true);
+    expect(dynCourse.is404).toBe(false);
+    expect(dynCourse.params.id).toBe('cs301');
+
+    // Genuinely unknown route triggers proper 404
+    const unknownRes = matchSiteRoute('/random-nonexistent-page-404', regLms.routes, regLms.dynamicRoutes, regLms.homepageSlug);
+    expect(unknownRes.matched).toBe(false);
+    expect(unknownRes.is404).toBe(true);
+
+    // Duplicate route conflict resolves safely instead of silently dropping
+    const dupCust = getRecommendedCustomization('Portfolio');
+    dupCust.pages.push({ id: 'dup', slug: '/about', name: 'About Duplicate', purpose: 'Duplicate test', enabled: true });
+    const regDup = buildUniversalRouteRegistry(
+      { ...SAMPLE_LMS_SPEC, category: 'Portfolio', websiteName: 'Studio Folio', expectedPages: [] },
+      dupCust
+    );
+    expect(regDup.conflictsResolved.length).toBeGreaterThan(0);
+  });
+});

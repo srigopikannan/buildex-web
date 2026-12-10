@@ -1,0 +1,247 @@
+import { getDesignSystemKey } from './design-systems';
+import { buildUniversalRouteRegistry } from './route-registry';
+import type {
+  BuildexCustomization,
+  ProjectSpecification,
+  WebsiteCategory
+} from '../src/types/buildex';
+import type {
+  SiteCatalogItem,
+  SiteCopyLocale,
+  SiteRuntimeData
+} from '../src/site-kit/types';
+
+function clean(raw: string): string {
+  return (raw || '').replace(/[`$\\]/g, '').replace(/"/g, "'").trim();
+}
+
+export const SITE_LOCALIZED_COPY: Record<'English' | 'Tamil' | 'Hindi', SiteCopyLocale> = {
+  English: {
+    getStarted: 'Get Started',
+    learnMore: 'Explore Features',
+    searchPlaceholder: 'Search...',
+    sendInquiry: 'Send Message',
+    addToCart: 'Add to Bag',
+    cartTitle: 'Shopping Bag',
+    checkout: 'Complete Order',
+    signIn: 'Sign In',
+    createAccount: 'Create Account',
+    footerTag: 'All rights reserved',
+    nameLabel: 'Full Name',
+    emailLabel: 'Email Address',
+    messageLabel: 'How can we help?',
+    submittedOk: 'Thank you! Your submission has been received.'
+  },
+  Tamil: {
+    getStarted: 'தொடங்கவும்',
+    learnMore: 'மேலும் அறிய',
+    searchPlaceholder: 'தேடுங்கள்...',
+    sendInquiry: 'செய்தி அனுப்பு',
+    addToCart: 'பையில் சேர்',
+    cartTitle: 'வாங்கும் பை',
+    checkout: 'ஆர்டரை முடிக்கவும்',
+    signIn: 'உள்நுழைய',
+    createAccount: 'கணக்கு உருவாக்கவும்',
+    footerTag: 'அனைத்து உரிமைகளும் பாதுகாக்கப்பட்டவை',
+    nameLabel: 'முழுப் பெயர்',
+    emailLabel: 'மின்னஞ்சல்',
+    messageLabel: 'உங்கள் செய்தி',
+    submittedOk: 'நன்றி! உங்கள் தகவல் வெற்றிகரமாகப் பெறப்பட்டது.'
+  },
+  Hindi: {
+    getStarted: 'शुरू करें',
+    learnMore: 'विशेषताएँ देखें',
+    searchPlaceholder: 'खोजें...',
+    sendInquiry: 'संदेश भेजें',
+    addToCart: 'बैग में जोड़ें',
+    cartTitle: 'शॉपिंग बैग',
+    checkout: 'ऑर्डर पूरा करें',
+    signIn: 'साइन इन करें',
+    createAccount: 'खाता बनाएँ',
+    footerTag: 'सर्वाधिकार सुरक्षित',
+    nameLabel: 'पूरा नाम',
+    emailLabel: 'ईमेल पता',
+    messageLabel: 'आपका संदेश',
+    submittedOk: 'धन्यवाद! आपका संदेश प्राप्त हो गया है।'
+  }
+};
+
+export function getDomainCatalogItems(category: WebsiteCategory, spec: ProjectSpecification): {
+  heroBadge: string;
+  items: SiteCatalogItem[];
+} {
+  const brand = clean(spec.websiteName || 'Studio App');
+
+  if (category === 'Ecommerce') {
+    return {
+      heroBadge: 'Curated Storefront',
+      items: [
+        { id: '1', title: `${brand} Essential Edition`, subtitle: 'Flagship release with artisan finish [Sample Demo]', category: 'Featured', price: 129, metric: '4.9 ★' },
+        { id: '2', title: 'Minimal Everyday Kit', subtitle: 'Crafted for durability and clean utility [Sample Demo]', category: 'Bundles', price: 89, metric: '4.8 ★' },
+        { id: '3', title: 'Studio Signature Pack', subtitle: 'Precision engineered materials [Sample Demo]', category: 'New Arrivals', price: 159, metric: '5.0 ★' },
+        { id: '4', title: 'Travel Compact Series', subtitle: 'Lightweight modular accessory set [Sample Demo]', category: 'Accessories', price: 64, metric: '4.7 ★' }
+      ]
+    };
+  }
+  if (category === 'Portfolio') {
+    return {
+      heroBadge: 'Selected Works & Craft',
+      items: [
+        { id: '1', title: 'Architectural Brand Identity', subtitle: 'Visual system, editorial web & motion direction', category: 'Branding', price: 0, metric: '2026' },
+        { id: '2', title: 'Interactive Product Experience', subtitle: 'Design tokens, interactive systems & onboarding', category: 'Product UX', price: 0, metric: '2026' },
+        { id: '3', title: 'Editorial Archive Flagship', subtitle: 'Responsive typography & curated showcase', category: 'Web Design', price: 0, metric: '2025' },
+        { id: '4', title: 'Spatial Experience Showcase', subtitle: 'Modular grids & interactive choreography', category: 'Interactive', price: 0, metric: '2025' }
+      ]
+    };
+  }
+  if (category === 'SaaS') {
+    return {
+      heroBadge: 'Modern Cloud Platform',
+      items: [
+        { id: '1', title: 'Automated Workflow Pipeline', subtitle: 'Orchestrate multi-step triggers reliably', category: 'Automation', price: 29, metric: '99.9% SLA' },
+        { id: '2', title: 'Live Team Telemetry', subtitle: 'Monitor throughput, audit trails & custom alerts', category: 'Analytics', price: 59, metric: '<18ms' },
+        { id: '3', title: 'Role-Based Access Vault', subtitle: 'SSO, scoped API tokens & encryption at rest', category: 'Security', price: 99, metric: 'SOC2 Ready' },
+        { id: '4', title: 'Composable API Gateway', subtitle: 'Typed webhooks, SDKs & event streams', category: 'Developer', price: 49, metric: 'REST + WS' }
+      ]
+    };
+  }
+  if (category === 'Education') {
+    return {
+      heroBadge: 'Academic Learning Platform [Sample Demo Data]',
+      items: [
+        { id: '1', title: 'CS301: Data Structures & Algorithms', subtitle: '[Sample Demo] Dr. Kavitha Nair · Computer Science · 128 Enrolled', category: 'Computer Science', price: 0, metric: '84% Progress' },
+        { id: '2', title: 'CS304: Database Management Systems', subtitle: '[Sample Demo] Prof. Arvind Kumar · Computer Science · 114 Enrolled', category: 'Computer Science', price: 0, metric: '72% Progress' },
+        { id: '3', title: 'AI302: Applied Machine Learning', subtitle: '[Sample Demo] Dr. Meera Raman · AI & Data Science · 96 Enrolled', category: 'AI & Data Science', price: 0, metric: '91% Progress' },
+        { id: '4', title: 'EC205: Digital Systems Design', subtitle: '[Sample Demo] Prof. Sundar Raj · Electronics · 88 Enrolled', category: 'Electronics', price: 0, metric: '65% Progress' }
+      ]
+    };
+  }
+  if (category === 'Blog') {
+    return {
+      heroBadge: 'Editorial Journal & Essays',
+      items: [
+        { id: '1', title: `Designing Humane Interfaces for ${brand}`, subtitle: 'Long-form essays on typography and contrast', category: 'Design Systems', price: 0, metric: '6 min read' },
+        { id: '2', title: 'Fluid Architecture Across Screens', subtitle: 'Responsive patterns beyond simple breakpoints', category: 'Engineering', price: 0, metric: '8 min read' },
+        { id: '3', title: 'Crafted Motion Choreography', subtitle: 'Subtle curves & accessible reduced-motion states', category: 'UX Craft', price: 0, metric: '5 min read' }
+      ]
+    };
+  }
+
+  const baseFeatures =
+    spec.mainFeatures.length > 0
+      ? spec.mainFeatures.slice(0, 6)
+      : ['Strategic Discovery', 'Core Service Modules', 'Client Experience Portal', 'Dedicated Reports'];
+
+  return {
+    heroBadge: `${spec.category} Experience`,
+    items: baseFeatures.map((feat, idx) => ({
+      id: String(idx + 1),
+      title: clean(feat),
+      subtitle: `[Sample Demo] Tailored ${spec.category.toLowerCase()} capability for ${spec.targetAudience || 'users'}.`,
+      category: idx % 2 === 0 ? 'Core Module' : 'Workflow',
+      price: 0,
+      metric: `Module 0${idx + 1}`
+    }))
+  };
+}
+
+export function buildSiteRuntimeData(
+  spec: ProjectSpecification,
+  c: BuildexCustomization
+): SiteRuntimeData {
+  const brand = clean(spec.websiteName || 'Buildex Studio');
+  const purpose = clean(spec.purpose || 'Modern responsive web application tailored to your vision.');
+  const seed = getDomainCatalogItems(spec.category, spec);
+  const styleKey = getDesignSystemKey(c.uiDesign.style);
+
+  const registry = buildUniversalRouteRegistry(spec, c);
+  const routes = registry.routes;
+
+  const isLms =
+    spec.category === 'Education' ||
+    routes.some((r) =>
+      [
+        '/student-dashboard',
+        '/teacher-dashboard',
+        '/management-dashboard',
+        '/my-courses',
+        '/assignments',
+        '/assessments',
+        '/attendance',
+        '/gradebook'
+      ].includes(r.slug)
+    );
+
+  const primaryLangKey: 'English' | 'Tamil' | 'Hindi' =
+    c.techStack.contentLanguage === 'Tamil'
+      ? 'Tamil'
+      : c.techStack.contentLanguage === 'Hindi'
+      ? 'Hindi'
+      : 'English';
+
+  const useSidebar =
+    styleKey === 'dashboard-ui' ||
+    c.uiDesign.headerStyle === 'Sidebar Navigation' ||
+    c.uiDesign.navigationStyle === 'Sidebar' ||
+    (isLms && routes.length > 5 && c.uiDesign.headerStyle !== 'Minimal' && c.uiDesign.headerStyle !== 'Transparent');
+
+  return {
+    siteMeta: {
+      brand,
+      category: spec.category,
+      purpose,
+      heroBadge: seed.heroBadge,
+      homepageSlug: registry.homepageSlug,
+      alignment: c.uiDesign.contentAlignment || c.typography.alignment || 'left',
+      uiStyle: c.uiDesign.style,
+      styleKey,
+      headerStyle: c.uiDesign.headerStyle,
+      navigationStyle: c.uiDesign.navigationStyle,
+      heroLayout: c.uiDesign.heroLayout,
+      buttonStyle: c.uiDesign.buttonStyle,
+      cardStyle: c.uiDesign.cardStyle,
+      imagePresentation: c.uiDesign.imagePresentation,
+      gridStructure: c.uiDesign.gridStructure,
+      containerWidth: c.uiDesign.containerWidth,
+      enableSearch: Boolean(c.ux.search),
+      enableFilters: Boolean(c.ux.filters),
+      enableCart: Boolean(c.ux.shoppingExperience),
+      enableDashboard: Boolean(c.ux.dashboards),
+      enableAuth: Boolean(c.ux.authFlows || c.techStack.auth !== 'None'),
+      useSidebar,
+      userRoles: Array.isArray(spec.userRoles) && spec.userRoles.length > 0 ? spec.userRoles : ['Visitor'],
+      isLms,
+      isMultilingual: c.techStack.contentLanguage === 'Multilingual',
+      defaultLang: primaryLangKey,
+      ux: {
+        dropdowns: c.ux.dropdowns,
+        tabs: c.ux.tabs,
+        modals: c.ux.modals,
+        notifications: c.ux.notifications,
+        groups: c.ux.groups
+      },
+      animations: {
+        intensity: c.animations.intensity,
+        threeDEffects: c.animations.threeDEffects,
+        gradientAnimation: c.animations.gradientAnimation,
+        floatingElements: c.animations.floatingElements,
+        backgroundMotion: c.animations.backgroundMotion,
+        parallax: c.animations.parallax
+      }
+    },
+    routes,
+    dynamicRoutes: registry.dynamicRoutes,
+    features: (c.features || [])
+      .filter((f) => f.enabled)
+      .map((f) => ({
+        name: clean(f.name),
+        category: clean(f.category),
+        description: clean(f.description)
+      })),
+    catalogItems: seed.items,
+    copy:
+      c.techStack.contentLanguage === 'Multilingual'
+        ? SITE_LOCALIZED_COPY
+        : { [primaryLangKey]: SITE_LOCALIZED_COPY[primaryLangKey] }
+  };
+}

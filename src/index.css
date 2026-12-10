@@ -1,0 +1,155 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --bg-primary: #F8F7F4;
+    --bg-surface: #FFFFFF;
+    --bg-secondary: #F1EFFA;
+    --bg-muted: #F3F2EE;
+
+    --accent-primary: #8B7CF6;
+    --accent-primary-hover: #7464EB;
+    --accent-secondary: #A8C5F5;
+    --accent-copper: #B78A68;
+
+    --text-heading: #182238;
+    --text-body: #657087;
+    --text-muted: #8A93A6;
+
+    --border-subtle: #E8E7ED;
+    --border-strong: #D6D3E3;
+
+    --status-success: #269B73;
+    --status-warning: #D89A42;
+    --status-error: #D85C67;
+
+    --font-sans: 'Plus Jakarta Sans', 'Inter', system-ui, -apple-system, sans-serif;
+    --font-display: 'Newsreader', Georgia, serif;
+    --font-mono: 'JetBrains Mono', ui-monospace, SFMono-Regular, monospace;
+
+    --shadow-soft: 0 8px 30px -12px rgba(24, 34, 56, 0.08);
+    --shadow-card: 0 12px 36px -14px rgba(24, 34, 56, 0.07), 0 2px 8px -2px rgba(139, 124, 246, 0.06);
+    --shadow-float: 0 22px 48px -18px rgba(24, 34, 56, 0.14), 0 4px 16px -4px rgba(139, 124, 246, 0.12);
+
+    --ease-expo: cubic-bezier(0.16, 1, 0.3, 1);
+  }
+
+  html {
+    font-family: var(--font-sans);
+    background-color: var(--bg-primary);
+    color: var(--text-heading);
+    scroll-behavior: smooth;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--bg-primary);
+    color: var(--text-heading);
+    font-feature-settings: "cv02", "cv03", "cv04", "cv11";
+  }
+
+  button:not(:disabled),
+  a[href] {
+    cursor: pointer;
+  }
+}
+
+.font-display {
+  font-family: var(--font-display);
+}
+
+.font-mono-code {
+  font-family: var(--font-mono);
+}
+
+/* BUILDEX Subtle Ambient Canvas */
+.buildex-ambient-bg {
+  background:
+    radial-gradient(60rem 36rem at 88% -8%, rgba(168, 197, 245, 0.24), transparent 62%),
+    radial-gradient(52rem 34rem at 6% 102%, rgba(241, 239, 250, 0.85), transparent 60%),
+    radial-gradient(32rem 22rem at 52% 24%, rgba(183, 138, 104, 0.07), transparent 65%),
+    var(--bg-primary);
+}
+
+.buildex-glass {
+  background: rgba(255, 255, 255, 0.82);
+  backdrop-filter: blur(16px);
+  -webkit-backdrop-filter: blur(16px);
+  border: 1px solid rgba(232, 231, 237, 0.9);
+  box-shadow: var(--shadow-card);
+}
+
+.buildex-glass-lavender {
+  background: rgba(241, 239, 250, 0.72);
+  backdrop-filter: blur(14px);
+  -webkit-backdrop-filter: blur(14px);
+  border: 1px solid rgba(139, 124, 246, 0.18);
+}
+
+.buildex-copper-rule {
+  background: linear-gradient(90deg, transparent, rgba(183, 138, 104, 0.45), transparent);
+  height: 1px;
+}
+
+.buildex-gradient-text {
+  background: linear-gradient(135deg, #182238 0%, #5B4BC4 55%, #B78A68 100%);
+  -webkit-background-clip: text;
+  -webkit-text-fill-color: transparent;
+}
+
+/* Refined Scrollbars */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(241, 239, 250, 0.5);
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(139, 124, 246, 0.28);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(139, 124, 246, 0.5);
+}
+
+@keyframes buildex-pulse-soft {
+  0%, 100% {
+    opacity: 0.7;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.03);
+  }
+}
+
+.animate-buildex-pulse {
+  animation: buildex-pulse-soft 3.6s ease-in-out infinite;
+}
+
+/* Reduced Motion Accessibility */
+@media (prefers-reduced-motion: reduce) {
+  html[data-reduced-motion="auto"],
+  html[data-reduced-motion="true"] {
+    scroll-behavior: auto !important;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+html[data-reduced-motion="true"] *,
+html[data-reduced-motion="true"] *::before,
+html[data-reduced-motion="true"] *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}

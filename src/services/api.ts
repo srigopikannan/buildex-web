@@ -1,0 +1,331 @@
+import type {
+  BuildexCustomization,
+  BuildexProjectConfig,
+  InputSourceType,
+  Project,
+  ProjectFile,
+  ProjectSpecification,
+  QualityCheckResult,
+  UploadedInputFile,
+  User,
+  WebsiteAnalysisReport,
+  WebsiteCategory
+} from '../types/buildex';
+
+const API = '/api';
+
+export async function requestJson<T>(url: string, options: RequestInit = {}): Promise<T> {
+  const token = typeof window !== 'undefined' ? localStorage.getItem('buildex_token') : null;
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...(token ? { Authorization: `Bearer ${token}` } : {}),
+    ...((options.headers as Record<string, string>) || {})
+  };
+
+  const res = await fetch(url, {
+    ...options,
+    credentials: 'include',
+    headers
+  });
+
+  if (!res.ok) {
+    let msg = `Request failed (${res.status})`;
+    try {
+      const data = await res.json();
+      msg = data.error || msg;
+    } catch {
+      const txt = await res.text();
+      if (txt) msg = txt;
+    }
+    throw new Error(msg);
+  }
+
+  return res.json() as Promise<T>;
+}
+
+export const BuildexApi = {
+  health: () => requestJson<{ status: string; platform: string; tagline: string; architecture: string }>(`${API}/health`),
+
+  // Auth & Accounts
+  getAuthProviders: () =>
+    requestJson<{ oauth: { google: boolean; facebook: boolean; github: boolean }; smtpConfigured: boolean }>(
+      `${API}/auth/providers`
+    ),
+  register: (name: string, email: string, password: string) =>
+    requestJson<{ success: boolean; token: string; user: User }>(`${API}/auth/register`, {
+      method: 'POST',
+      body: JSON.stringify({ name, email, password })
+    }),
+  login: (email: string, password: string) =>
+    requestJson<{ success: boolean; token: string; user: User }>(`${API}/auth/login`, {
+      method: 'POST',
+      body: JSON.stringify({ email, password })
+    }),
+  logout: () => requestJson<{ success: boolean }>(`${API}/auth/logout`, { method: 'POST' }),
+  getMe: () => requestJson<{ user: User | null }>(`${API}/auth/me`),
+  forgotPassword: (email: string) =>
+    requestJson<{ success: boolean; smtpConfigured: boolean; message: string }>(`${API}/auth/forgot-password`, {
+      method: 'POST',
+      body: JSON.stringify({ email })
+    }),
+  resetPassword: (token: string, password: string) =>
+    requestJson<{ success: boolean; message: string }>(`${API}/auth/reset-password`, {
+      method: 'POST',
+      body: JSON.stringify({ token, password })
+    }),
+  requestVerification: () => requestJson<{ success: boolean; message: string }>(`${API}/auth/request-verification`, { method: 'POST' }),
+  verifyEmail: (token: string) =>
+    requestJson<{ success: boolean; message: string }>(`${API}/auth/verify-email`, {
+      method: 'POST',
+      body: JSON.stringify({ token })
+    }),
+  updateProfile: (data: { name?: string; email?: string }) =>
+    requestJson<{ success: boolean; user: User }>(`${API}/auth/profile`, {
+      method: 'PATCH',
+      body: JSON.stringify(data)
+    }),
+  changePassword: (currentPassword: string, newPassword: string) =>
+    requestJson<{ success: boolean }>(`${API}/auth/change-password`, {
+      method: 'POST',
+      body: JSON.stringify({ currentPassword, newPassword })
+    }),
+  listSessions: () => requestJson<{ sessions: any[] }>(`${API}/auth/sessions`),
+  revokeSession: (sessionId: string) =>
+    requestJson<{ success: boolean }>(`${API}/auth/sessions/${sessionId}`, { method: 'DELETE' }),
+  deleteAccount: (password: string) =>
+    requestJson<{ success: boolean }>(`${API}/auth/account`, {
+      method: 'DELETE',
+      body: JSON.stringify({ password })
+    }),
+  getSettings: () =>
+    requestJson<{
+      defaultProvider: string;
+      apiKeys: { gemini: boolean; openai: boolean; anthropic: boolean };
+      preferences: { reducedMotion?: boolean; editorTheme?: 'light' | 'dark'; autoSave?: boolean };
+      connectedAccounts: Record<string, any>;
+    }>(`${API}/auth/settings`),
+  saveSettings: (payload: {
+    defaultProvider?: string;
+    apiKeys?: Record<string, string>;
+    preferences?: Record<string, any>;
+    connectedAccounts?: Record<string, any>;
+  }) =>
+    requestJson<{ success: boolean; defaultProvider: string; apiKeys: any; preferences: any }>(`${API}/auth/settings`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
+
+  // Projects & Files
+  listProjects: () => requestJson<{ projects: Project[] }>(`${API}/projects`),
+  createProject: (payload: {
+    name: string;
+    description?: string;
+    category?: WebsiteCategory;
+    source_type?: InputSourceType;
+    source_input?: string;
+    config?: any;
+  }) => requestJson<{ project: Project }>(`${API}/projects`, { method: 'POST', body: JSON.stringify(payload) }),
+  getProject: (id: string) => requestJson<{ project: Project }>(`${API}/projects/${id}`),
+  updateProject: (id: string, payload: Partial<Project>) =>
+    requestJson<{ project: Project }>(`${API}/projects/${id}`, { method: 'PATCH', body: JSON.stringify(payload) }),
+  duplicateProject: (id: string) =>
+    requestJson<{ project: Project }>(`${API}/projects/${id}/duplicate`, { method: 'POST' }),
+  deleteProject: (id: string) => requestJson<{ success: boolean }>(`${API}/projects/${id}`, { method: 'DELETE' }),
+
+  getFiles: (projectId: string) => requestJson<{ files: ProjectFile[] }>(`${API}/projects/${projectId}/files`),
+  saveFile: (projectId: string, path: string, content: string, language?: string) =>
+    requestJson<{ file: ProjectFile }>(`${API}/projects/${projectId}/files`, {
+      method: 'POST',
+      body: JSON.stringify({ path, content, language })
+    }),
+  renameFile: (projectId: string, oldPath: string, newPath: string) =>
+    requestJson<{ file: ProjectFile }>(`${API}/projects/${projectId}/files/rename`, {
+      method: 'PATCH',
+      body: JSON.stringify({ oldPath, newPath })
+    }),
+  deleteFile: (projectId: string, path: string) =>
+    requestJson<{ success: boolean }>(`${API}/projects/${projectId}/files`, {
+      method: 'DELETE',
+      body: JSON.stringify({ path })
+    }),
+  getAssets: (projectId: string) => requestJson<{ assets: any[] }>(`${API}/projects/${projectId}/assets`),
+
+  // Versions
+  listVersions: (projectId: string) => requestJson<{ versions: any[] }>(`${API}/projects/${projectId}/versions`),
+  createVersion: (projectId: string, summary: string, diffSummary?: string) =>
+    requestJson<{ version: any }>(`${API}/projects/${projectId}/versions`, {
+      method: 'POST',
+      body: JSON.stringify({ summary, diffSummary })
+    }),
+  restoreVersion: (projectId: string, versionId: string) =>
+    requestJson<{ success: boolean; files: ProjectFile[] }>(`${API}/projects/${projectId}/versions/${versionId}/restore`, {
+      method: 'POST'
+    }),
+
+  // Centralized AI Orchestrator & Website Creator
+  getCapabilities: () => requestJson<{ capabilities: Array<{ id: string; name: string; role: string }> }>(`${API}/creator/capabilities`),
+  understandIdea: (payload: {
+    projectId?: string;
+    sourceType: InputSourceType;
+    description: string;
+    websiteName?: string;
+    category?: WebsiteCategory;
+    targetAudience?: string;
+    purpose?: string;
+    mainFeatures?: string[];
+    designStyle?: string;
+    technicalRequirements?: string;
+    referenceUrl?: string;
+    githubUrl?: string;
+    files?: UploadedInputFile[];
+  }) =>
+    requestJson<{ project: Project; config: BuildexProjectConfig; usedExternalAi: boolean; providerUsed: string }>(
+      `${API}/creator/understand`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    ),
+  recommendForSpec: (specification: ProjectSpecification) =>
+    requestJson<{ customization: BuildexCustomization; plan: any }>(`${API}/creator/recommend`, {
+      method: 'POST',
+      body: JSON.stringify({ specification })
+    }),
+  validateStack: (techStack: any, colours: any) =>
+    requestJson<{ issues: any[]; contrast: any[] }>(`${API}/creator/validate-stack`, {
+      method: 'POST',
+      body: JSON.stringify({ techStack, colours })
+    }),
+  validateRequirements: (specification: any, customization: any) =>
+    requestJson<{ report: any }>(`${API}/creator/validate-requirements`, {
+      method: 'POST',
+      body: JSON.stringify({ specification, customization })
+    }),
+  saveCreatorConfig: (projectId: string, config: BuildexProjectConfig) =>
+    requestJson<{ project: Project }>(`${API}/creator/save-config/${projectId}`, {
+      method: 'POST',
+      body: JSON.stringify(config)
+    }),
+  generateWebsite: (projectId: string, config?: BuildexProjectConfig) =>
+    requestJson<{ success: boolean; project: Project; runId: string; fileCount: number; quality: QualityCheckResult; architecture: any }>(
+      `${API}/creator/generate/${projectId}`,
+      { method: 'POST', body: JSON.stringify({ config }) }
+    ),
+  getPipelineStatus: (projectId: string) => requestJson<{ run: any }>(`${API}/creator/status/${projectId}`),
+
+  // Reference Website Analysis & Recreation
+  analyzeReference: (payload: {
+    projectId?: string;
+    sourceType: InputSourceType;
+    url?: string;
+    githubToken?: string;
+    description?: string;
+    files?: UploadedInputFile[];
+  }) =>
+    requestJson<{ project: Project; report: WebsiteAnalysisReport }>(`${API}/creator/analyze-reference`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
+    }),
+  getAnalysisReport: (projectId: string) =>
+    requestJson<{ report: WebsiteAnalysisReport }>(`${API}/creator/analysis/${projectId}`),
+  recreateFromAnalysis: (projectId: string) =>
+    requestJson<{ project: Project; config: BuildexProjectConfig }>(`${API}/creator/recreate/${projectId}`, {
+      method: 'POST'
+    }),
+
+  // Development Studio: AI Assist, Quality, Sandbox, Export
+  aiAssist: (projectId: string, prompt: string, activeFilePath?: string, recentError?: string) =>
+    requestJson<{ mode: 'answer' | 'edit'; summary: string; explanation?: string; changes: any[]; providerUsed: string }>(
+      `${API}/projects/${projectId}/ai-assist`,
+      { method: 'POST', body: JSON.stringify({ prompt, activeFilePath, recentError }) }
+    ),
+  runQualityCheck: (projectId: string) =>
+    requestJson<{ result: QualityCheckResult }>(`${API}/studio/quality/run/${projectId}`, { method: 'POST' }),
+  getLatestQuality: (projectId: string) =>
+    requestJson<{ result: QualityCheckResult }>(`${API}/studio/quality/latest/${projectId}`),
+  runSandbox: (projectId: string, command: string) =>
+    requestJson<{ command: string; exitCode: number; stdout: string; stderr: string; durationMs: number }>(
+      `${API}/studio/sandbox/run`,
+      { method: 'POST', body: JSON.stringify({ projectId, command }) }
+    ),
+  validateExport: (projectId: string) =>
+    requestJson<{ validation: any }>(
+      `${API}/studio/export/validate/${projectId}`,
+      { method: 'POST' }
+    ),
+  getExportManifest: (projectId: string) =>
+    requestJson<{
+      project: { id: string; name: string; category: string; techStack: string };
+      validation: any;
+      documentation: Record<string, string>;
+    }>(`${API}/studio/export/manifest/${projectId}`),
+  downloadProjectZip: async (
+    projectId: string,
+    opts?: {
+      force?: boolean;
+      onProgress?: (pct: number, detail: string) => void;
+    }
+  ): Promise<{ blobUrl: string; filename: string; byteLength: number; fileCount: number }> => {
+    const token = typeof window !== 'undefined' ? localStorage.getItem('buildex_token') : null;
+    const url = `${API}/studio/export/zip/${projectId}${opts?.force ? '?force=true' : ''}`;
+    opts?.onProgress?.(18, 'Validating project structure, dependencies, and build...');
+
+    const res = await fetch(url, {
+      credentials: 'include',
+      headers: token ? { Authorization: `Bearer ${token}` } : {}
+    });
+
+    if (!res.ok) {
+      let msg = `Export failed (${res.status})`;
+      let validation: any = undefined;
+      try {
+        const data = await res.json();
+        msg = data.error || msg;
+        validation = data.validation;
+      } catch {
+        const txt = await res.text();
+        if (txt) msg = txt;
+      }
+      const err: any = new Error(msg);
+      err.validation = validation;
+      throw err;
+    }
+
+    const disp = res.headers.get('Content-Disposition') || '';
+    const fnMatch = disp.match(/filename="?([^"]+)"?/i);
+    const filename = fnMatch ? fnMatch[1] : `project-${projectId}-buildex.zip`;
+    const fileCount = Number(res.headers.get('X-Export-File-Count') || '0');
+    const contentLength = Number(res.headers.get('Content-Length') || '0');
+
+    opts?.onProgress?.(48, 'Packaging complete standalone source tree into ZIP archive...');
+
+    let blob: Blob;
+    if (res.body && typeof res.body.getReader === 'function') {
+      const reader = res.body.getReader();
+      const chunks: BlobPart[] = [];
+      let received = 0;
+      while (true) {
+        const { done, value } = await reader.read();
+        if (done) break;
+        if (value) {
+          chunks.push(value);
+          received += value.byteLength;
+          if (contentLength > 0) {
+            const pct = Math.min(96, 48 + Math.round((received / contentLength) * 48));
+            opts?.onProgress?.(pct, `Downloading ZIP (${Math.round(received / 1024)} KB)...`);
+          }
+        }
+      }
+      blob = new Blob(chunks, { type: 'application/zip' });
+    } else {
+      blob = await res.blob();
+    }
+
+    opts?.onProgress?.(100, 'ZIP archive ready and downloaded.');
+    const blobUrl = URL.createObjectURL(blob);
+    return { blobUrl, filename, byteLength: blob.size, fileCount };
+  },
+  pushGitHub: (projectId: string, payload: { repoFullName: string; branch: string; token: string }) =>
+    requestJson<{ success: boolean; repository: string; branch: string; uploadedCount: number; url: string }>(
+      `${API}/studio/export/github-push/${projectId}`,
+      { method: 'POST', body: JSON.stringify(payload) }
+    ),
+  getExportHistory: (projectId: string) => requestJson<{ exports: any[] }>(`${API}/studio/export/history/${projectId}`)
+};

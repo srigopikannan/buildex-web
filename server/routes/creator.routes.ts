@@ -1,0 +1,299 @@
+import { Router, Request, Response } from 'express';
+import { resolveRequestUserId } from '../middleware/auth.middleware';
+import { ProjectRepo } from '../db/repositories/project.repo';
+import { AnalysisRepo } from '../db/repositories/analysis.repo';
+import { BUILDEX_CORE_CAPABILITIES } from '../services/orchestrator.service';
+import { RequirementService } from '../services/requirement.service';
+import { DesignIntelligenceService } from '../services/design-intelligence.service';
+import { RequirementValidatorService } from '../services/requirement-validator.service';
+import { GeneratorService } from '../services/generator.service';
+import { validateTechCompatibility, getContrastRatio } from '../../src/styles/tokens';
+import type { BuildexProjectConfig, WebsiteAnalysisReport } from '../../src/types/buildex';
+
+export const creatorRouter = Router();
+const reqService = RequirementService.getInstance();
+const designIntel = DesignIntelligenceService.getInstance();
+const reqValidator = RequirementValidatorService.getInstance();
+const generator = GeneratorService.getInstance();
+
+creatorRouter.get('/capabilities', (_req: Request, res: Response) => {
+  res.json({ capabilities: BUILDEX_CORE_CAPABILITIES });
+});
+
+creatorRouter.post('/understand', async (req: Request, res: Response) => {
+  const userId = resolveRequestUserId(req);
+  const {
+    projectId,
+    sourceType = 'description',
+    description = '',
+    websiteName,
+    category,
+    targetAudience,
+    purpose,
+    mainFeatures,
+    designStyle,
+    technicalRequirements,
+    referenceUrl,
+    githubUrl,
+    files = []
+  } = req.body;
+
+  if (!description?.trim() && !referenceUrl?.trim() && !githubUrl?.trim() && files.length === 0) {
+    return res.status(400).json({ error: 'Please provide a website description, reference URL, or project files.' });
+  }
+
+  try {
+    const understood = await reqService.understandIdea({
+      userId,
+      projectId,
+      sourceType,
+      description: description.trim() || `Website inspired by ${referenceUrl || githubUrl || files[0]?.name || 'uploaded reference'}`,
+      websiteName,
+      category,
+      targetAudience,
+      purpose,
+      mainFeatures,
+      designStyle,
+      technicalRequirements,
+      referenceUrl,
+      githubUrl,
+      files
+    });
+
+    const customization = designIntel.recommendCustomization(understood.specification);
+    const config: BuildexProjectConfig = {
+      sourceType,
+      rawDescription: description,
+      referenceUrl,
+      githubUrl,
+      specification: understood.specification,
+      customization
+    };
+
+    let project = projectId ? ProjectRepo.getOwned(projectId, userId) : undefined;
+    if (project) {
+      project = ProjectRepo.update(project.id, userId, {
+        name: understood.specification.websiteName,
+        description: understood.specification.purpose,
+        category: understood.specification.category,
+        status: 'configured',
+        source_type: sourceType,
+        source_input: referenceUrl || githubUrl || description.slice(0, 120),
+        config_json: JSON.stringify(config)
+      })!;
+    } else {
+      project = ProjectRepo.create({
+        userId,
+        name: understood.specification.websiteName,
+        description: understood.specification.purpose,
+        category: understood.specification.category,
+        status: 'configured',
+        source_type: sourceType,
+        source_input: referenceUrl || githubUrl || description.slice(0, 120),
+        config
+      });
+    }
+
+    if (files.length > 0) {
+      await reqService.saveUploadedFiles(project.id, files);
+    }
+
+    res.json({
+      project,
+      config,
+      usedExternalAi: understood.usedExternalAi,
+      providerUsed: understood.providerUsed
+    });
+  } catch (err: any) {
+    res.status(500).json({ error: err.message });
+  }
+});
+
+creatorRouter.post('/recommend', (req: Request, res: Response) => {
+  const { specification } = req.body;
+  if (!specification) {
+    return res.status(400).json({ error: 'Project specification is required.' });
+  }
+  const customization = designIntel.recommendCustomization(specification);
+  const plan = designIntel.planArchitecture('preview', specification, customization);
+  res.json({ customization, plan });
+});
+
+creatorRouter.post('/validate-stack', (req: Request, res: Response) => {
+  const { techStack, colours } = req.body;
+  const issues = techStack ? validateTechCompatibility(techStack) : [];
+  const contrast = colours
+    ? [
+        {
+          pair: 'Heading on Surface',
+          ratio: getContrastRatio(colours.headingText, colours.surface),
+          passesAA: (getContrastRatio(colours.headingText, colours.surface) || 0) >= 4.5
+        },
+        {
+          pair: 'Body on Background',
+          ratio: getContrastRatio(colours.bodyText, colours.background),
+          passesAA: (getContrastRatio(colours.bodyText, colours.background) || 0) >= 4.5
+        },
+        {
+          pair: 'Button Text on Button BG',
+          ratio: getContrastRatio(colours.buttonText, colours.buttonBg),
+          passesAA: (getContrastRatio(colours.buttonText, colours.buttonBg) || 0) >= 4.5
+        }
+      ]
+    : [];
+
+  res.json({ issues, contrast });
+});
+
+creatorRouter.post('/validate-requirements', (req: Request, res: Response) => {
+  const { specification, customization } = req.body;
+  if (!specification || !customization) {
+    return res.status(400).json({ error: 'specification and customization are required.' });
+  }
+  const report = reqValidator.validateBeforeGeneration(specification, customization);
+  res.json({ report });
+});
+
+creatorRouter.post('/save-config/:projectId', (req: Request, res: Response) => {
+  const userId = resolveRequestUserId(req);
+  const project = ProjectRepo.getOwned(req.params.projectId, userId);
+  if (!project) return res.status(404).json({ error: 'Project not found.' });
+
+  const config = req.body as BuildexProjectConfig;
+  if (!config?.specification || !config?.customization) {
+    return res.status(400).json({ error: 'Complete specification and customization config are required.' });
+  }
+
+  const stack = config.customization.techStack;
+  const updated = ProjectRepo.update(project.id, userId, {
+    name: config.specification.websiteName || project.name,
+    description: config.specification.purpose || project.description,
+    category: config.specification.category || project.category,
+    status: 'configured',
+    tech_stack: `${stack.frontend}, ${stack.language}, ${stack.backend}, ${stack.database}`,
+    config_json: JSON.stringify(config)
+  });
+
+  res.json({ project: updated });
+});
+
+creatorRouter.post('/generate/:projectId', async (req: Request, res: Response) => {
+  const userId = resolveRequestUserId(req);
+  const project = ProjectRepo.getOwned(req.params.projectId, userId);
+  if (!project) return res.status(404).json({ error: 'Project not found.' });
+
+  const bodyConfig = req.body?.config as BuildexProjectConfig | undefined;
+  const config = bodyConfig || (JSON.parse(project.config_json || '{}') as BuildexProjectConfig);
+  if (!config?.specification || !config?.customization) {
+    return res.status(400).json({ error: 'Project configuration must be saved before generation.' });
+  }
+
+  try {
+    const result = await generator.runFullGeneration({
+      projectId: project.id,
+      userId,
+      config
+    });
+    const updatedProject = ProjectRepo.getOwned(project.id, userId);
+    res.json({ success: true, project: updatedProject, ...result });
+  } catch (err: any) {
+    res.status(400).json({ error: err.message });
+  }
+});
+
+creatorRouter.get('/status/:projectId', (req: Request, res: Response) => {
+  const userId = resolveRequestUserId(req);
+  const project = ProjectRepo.getOwned(req.params.projectId, userId);
+  if (!project) return res.status(404).json({ error: 'Project not found.' });
+  const run = AnalysisRepo.getLatestPipelineRun(project.id);
+  res.json({ run: run || null });
+});
+
+creatorRouter.post('/analyze-reference', async (req: Request, res: Response) => {
+  const userId = resolveRequestUserId(req);
+  const { projectId, sourceType = 'url', url, githubToken, description, files = [] } = req.body;
+
+  if (sourceType === 'url' && !url?.trim()) {
+    return res.status(400).json({ error: 'Please enter a valid website URL.' });
+  }
+
+  let project = projectId ? ProjectRepo.getOwned(projectId, userId) : undefined;
+  if (!project) {
+    project = ProjectRepo.create({
+      userId,
+      name: url ? url.replace(/^https?:\/\//, '').split('/')[0] : files[0]?.name || 'Analyzed Reference',
+      description: description || `Reference analysis (${sourceType})`,
+      category: 'Custom',
+      status: 'draft',
+      source_type: sourceType,
+      source_input: url || files[0]?.name || ''
+    });
+  }
+
+  const report = await reqService.analyzeReference({
+    projectId: project.id,
+    sourceType,
+    url,
+    githubToken,
+    description,
+    files
+  });
+
+  if (report.status === 'completed') {
+    project = ProjectRepo.update(project.id, userId, {
+      name: report.websiteName.slice(0, 56),
+      description: report.summary.slice(0, 260),
+      category: report.detectedCategory,
+      status: 'analyzed'
+    })!;
+  }
+
+  res.json({ project, report });
+});
+
+creatorRouter.get('/analysis/:projectId', (req: Request, res: Response) => {
+  const userId = resolveRequestUserId(req);
+  const project = ProjectRepo.getOwned(req.params.projectId, userId);
+  if (!project) return res.status(404).json({ error: 'Project not found.' });
+  const row = AnalysisRepo.getLatestReport(project.id);
+  if (!row) return res.status(404).json({ error: 'No analysis report found for this project.' });
+  res.json({ report: row.report });
+});
+
+creatorRouter.post('/recreate/:projectId', async (req: Request, res: Response) => {
+  const userId = resolveRequestUserId(req);
+  const project = ProjectRepo.getOwned(req.params.projectId, userId);
+  if (!project) return res.status(404).json({ error: 'Project not found.' });
+
+  const row = AnalysisRepo.getLatestReport(project.id);
+  const report = row?.report as WebsiteAnalysisReport | undefined;
+  if (!report || report.status !== 'completed') {
+    return res.status(400).json({ error: 'Completed analysis report required before recreating.' });
+  }
+
+  const understood = await reqService.understandIdea({
+    userId,
+    projectId: project.id,
+    sourceType: report.sourceType,
+    description: `${report.websiteName}: ${report.summary}. Components: ${report.components.join(', ')}`,
+    websiteName: report.websiteName,
+    category: report.detectedCategory,
+    referenceUrl: report.target
+  });
+
+  const customization = designIntel.recommendCustomization(understood.specification, report.colors);
+  const config: BuildexProjectConfig = {
+    sourceType: report.sourceType,
+    rawDescription: report.summary,
+    referenceUrl: report.target,
+    specification: understood.specification,
+    customization
+  };
+
+  const updated = ProjectRepo.update(project.id, userId, {
+    status: 'configured',
+    config_json: JSON.stringify(config)
+  });
+
+  res.json({ project: updated, config });
+});
