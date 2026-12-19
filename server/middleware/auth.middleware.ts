@@ -53,6 +53,15 @@ export async function requireAuthenticatedUser(req: Request, res: Response, next
       if (sb) {
         const { data, error } = await sb.auth.getUser(rawToken);
         if (!error && data?.user) {
+          UserRepo.ensureSupabaseShadowUser({
+            id: data.user.id,
+            email: data.user.email,
+            name:
+              (data.user.user_metadata as any)?.full_name ||
+              (data.user.user_metadata as any)?.name ||
+              (data.user.user_metadata as any)?.user_name,
+            emailVerified: Boolean(data.user.email_confirmed_at)
+          });
           (req as any).authUserId = data.user.id;
           (req as any).authSessionId = 'supabase';
           (req as any).supabaseUser = data.user;

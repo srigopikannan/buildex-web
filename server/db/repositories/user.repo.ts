@@ -53,6 +53,34 @@ export const UserRepo = {
     return db.prepare('SELECT * FROM users WHERE id = ?').get(userId) as UserRecord | undefined;
   },
 
+  ensureSupabaseShadowUser(params: {
+    id: string;
+    email?: string;
+    name?: string;
+    emailVerified?: boolean;
+  }): PublicUser {
+    const existingById = this.findById(params.id);
+    if (existingById) return existingById;
+
+    const rawEmail = (params.email || '').trim().toLowerCase();
+    const conflict = rawEmail ? this.findByEmail(rawEmail) : undefined;
+    // Avoid UNIQUE(email) collisions with unrelated local accounts while preserving FK integrity for Supabase user UUIDs.
+    const safeEmail = rawEmail && !conflict ? rawEmail : `${params.id}@supabase.local`;
+    const safeName = (params.name || rawEmail.split('@')[0] || 'BUILDEX Creator').trim();
+
+    db.prepare(`
+      INSERT OR IGNORE INTO users (id, email, password_hash, name, role, tier, email_verified)
+      VALUES (?, ?, '!supabase-auth!', ?, 'creator', 'starter', ?)
+    `).run(params.id, safeEmail, safeName, params.emailVerified ? 1 : 0);
+
+    db.prepare(`
+      INSERT OR IGNORE INTO user_settings (user_id, default_provider, api_keys_json, preferences_json, connected_accounts_json)
+      VALUES (?, 'auto', '{}', ?, '{}')
+    `).run(params.id, JSON.stringify({ reducedMotion: false, editorTheme: 'light', autoSave: true }));
+
+    return this.findById(params.id)!;
+  },
+
   createUser(params: { name: string; email: string; password: string; tier?: string }): PublicUser {
     const id = `usr_${uuidv4().slice(0, 10)}`;
     const normalizedEmail = params.email.trim().toLowerCase();
