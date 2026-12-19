@@ -1,5 +1,6 @@
 import assert from 'node:assert';
 import JSZip from 'jszip';
+import { UserRepo, verifyPassword } from '../server/db/repositories/user.repo';
 
 const PORT = process.env.PORT || 4100;
 const API_BASE = `http://localhost:${PORT}/api`;
@@ -40,6 +41,113 @@ async function runBuildexTests() {
     const c = (await cRes.json()) as any;
     assert.strictEqual(c.capabilities.length, 7);
     assert.strictEqual(c.capabilities[0].name, 'Main AI Orchestrator');
+  });
+
+  await test('Access Control: Private Endpoints Return 401 Without Auth & OAuth Reports Honest Config', async () => {
+    for (const [method, pathUrl] of [
+      ['GET', '/projects'],
+      ['POST', '/creator/understand'],
+      ['GET', '/studio/export/zip/nonexistent'],
+      ['GET', '/auth/settings'],
+      ['GET', '/auth/connected-accounts']
+    ]) {
+      const r = await fetch(`${API_BASE}${pathUrl}`, {
+        method,
+        headers: { 'Content-Type': 'application/json' },
+        ...(method === 'POST' ? { body: '{}' } : {})
+      });
+      assert.strictEqual(r.status, 401, `${method} ${pathUrl} must reject unauthenticated requests with 401 (got ${r.status})`);
+    }
+
+    const gOAuth = await fetch(`${API_BASE}/auth/oauth/google`, { redirect: 'manual' });
+    assert.ok([302, 503].includes(gOAuth.status), `Expected 302 (configured) or 503 (unconfigured) on Google OAuth, got ${gOAuth.status}`);
+    const ghOAuth = await fetch(`${API_BASE}/auth/oauth/github`, { redirect: 'manual' });
+    assert.ok([302, 503].includes(ghOAuth.status), `Expected 302 (configured) or 503 (unconfigured) on GitHub OAuth, got ${ghOAuth.status}`);
+
+    const mismatch = await fetch(`${API_BASE}/auth/register`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        name: 'Mismatch Test',
+        email: `mismatch_${Date.now()}@example.com`,
+        password: 'Password!123',
+        confirmPassword: 'DifferentPassword!123'
+      })
+    });
+    assert.strictEqual(mismatch.status, 400, 'Signup must reject mismatched confirmPassword');
+  });
+
+  await test('6-Digit OTP Security: Anti-Enumeration, Cooldown, Attempt Limit & Single-Use Reset', async () => {
+    const otpEmail = `otp_${Date.now()}@example.com`;
+    const user = UserRepo.createUser({ name: 'OTP Verifier', email: otpEmail, password: 'OldPassword!2026' });
+
+    // Anti-enumeration on HTTP endpoint + never leaks OTP
+    const fKnown = await fetch(`${API_BASE}/auth/forgot-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: otpEmail })
+    });
+    const fUnknown = await fetch(`${API_BASE}/auth/forgot-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ email: `nobody_${Date.now()}@example.com` })
+    });
+    assert.strictEqual(fKnown.status, 200);
+    assert.strictEqual(fUnknown.status, 200);
+    const knownJson = (await fKnown.json()) as any;
+    const unknownJson = (await fUnknown.json()) as any;
+    assert.strictEqual(knownJson.message, unknownJson.message, 'Forgot password must respond identically to prevent account enumeration');
+    assert.ok(!JSON.stringify(knownJson).match(/"otp"\s*:/i), 'HTTP response must NEVER leak raw OTP');
+
+    // Immediate second request inside 60s cooldown must NOT generate a new OTP
+    const cool = UserRepo.createPasswordResetOtp(user.id, 5, 60);
+    assert.strictEqual(cool.otp, undefined, 'Resend cooldown must block rapid OTP regeneration');
+    assert.ok(cool.cooldownRemainingSec && cool.cooldownRemainingSec > 0);
+
+    // Generate a fresh OTP with 0 cooldown for deterministic verification checks
+    const gen = UserRepo.createPasswordResetOtp(user.id, 5, 0);
+    assert.ok(gen.otp && /^\d{6}$/.test(gen.otp));
+
+    // Wrong OTP attempt fails
+    const bad = UserRepo.verifyPasswordResetOtp(otpEmail, gen.otp === '000000' ? '111111' : '000000');
+    assert.strictEqual(bad.ok, false);
+
+    // Correct OTP succeeds once and returns resetToken
+    const ok = UserRepo.verifyPasswordResetOtp(otpEmail, gen.otp);
+    assert.strictEqual(ok.ok, true);
+    assert.ok(ok.resetToken);
+
+    // Reuse of same OTP must fail
+    const reuse = UserRepo.verifyPasswordResetOtp(otpEmail, gen.otp);
+    assert.strictEqual(reuse.ok, false, 'OTP must be strictly single-use');
+
+    // Consume resetToken to update password
+    const resetRes = await fetch(`${API_BASE}/auth/reset-password`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        resetToken: ok.resetToken,
+        password: 'NewPassword!2026',
+        confirmPassword: 'NewPassword!2026'
+      })
+    });
+    assert.strictEqual(resetRes.status, 200);
+    const updatedUser = UserRepo.findFullById(user.id);
+    assert.ok(updatedUser && verifyPassword('NewPassword!2026', updatedUser.password_hash));
+
+    // Test lockout after 5 wrong attempts
+    const lockGen = UserRepo.createPasswordResetOtp(user.id, 5, 0);
+    assert.ok(lockGen.otp);
+    const wrongCode = lockGen.otp === '999999' ? '888888' : '999999';
+    for (let i = 0; i < 5; i += 1) {
+      const att = UserRepo.verifyPasswordResetOtp(otpEmail, wrongCode);
+      assert.strictEqual(att.ok, false);
+    }
+    const lockedOut = UserRepo.verifyPasswordResetOtp(otpEmail, lockGen.otp);
+    assert.strictEqual(lockedOut.ok, false, 'Correct OTP must be rejected after 5 failed attempts');
+
+    // Clean up test OTP user
+    UserRepo.deleteAccount(user.id);
   });
 
   await test('Auth Registration (Zero Auto-Created Demo Projects) & User Isolation', async () => {

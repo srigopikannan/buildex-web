@@ -7,7 +7,12 @@ interface AuthContextValue {
   loading: boolean;
   refreshUser: () => Promise<void>;
   login: (email: string, password: string) => Promise<void>;
-  register: (name: string, email: string, password: string) => Promise<void>;
+  register: (
+    name: string,
+    email: string,
+    password: string,
+    confirmPassword?: string
+  ) => Promise<{ verificationEmailSent?: boolean; smtpConfigured?: boolean }>;
   logout: () => Promise<void>;
 }
 
@@ -41,10 +46,14 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     setUser(res.user);
   };
 
-  const register = async (name: string, email: string, password: string) => {
-    const res = await BuildexApi.register(name, email, password);
+  const register = async (name: string, email: string, password: string, confirmPassword?: string) => {
+    const res = await BuildexApi.register(name, email, password, confirmPassword);
     localStorage.setItem('buildex_token', res.token);
     setUser(res.user);
+    return {
+      verificationEmailSent: res.verificationEmailSent,
+      smtpConfigured: res.smtpConfigured
+    };
   };
 
   const logout = async () => {

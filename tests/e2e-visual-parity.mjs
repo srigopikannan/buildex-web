@@ -51,19 +51,58 @@ try {
   const pageErrors = [];
   page.on('pageerror', (err) => pageErrors.push(err.message));
 
-  // 1. Register isolated user in live UI (/signup)
+  // 1. Verify public Landing Page, Demo Video placeholder, Live Demo modal, Auth guard & OTP flow
+  await page.goto(`${FRONTEND}/`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('h1:has-text("Imagine It.")', { timeout: 15000 });
+  const landingBody = await page.locator('body').innerText();
+  assert.ok(landingBody.includes('Transform your ideas into fully functional websites using AI.'), 'Hero description must match');
+  assert.ok(landingBody.includes('Placeholder · Interactive Walkthrough'), 'Demo video must honestly label placeholder when no MP4 configured');
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, '00_landing_page.png') });
+
+  // Test Explore Websites category filter & live /preview-frame modal
+  await page.click('button:has-text("Education")');
+  await page.waitForSelector('h3:has-text("Sprout LMS")', { timeout: 5000 });
+  await page.locator('div:has(> div > h3:has-text("Sprout LMS")) button:has-text("Live Preview"), button:has-text("Live Preview")').first().click();
+  await page.waitForSelector('[role="dialog"]', { timeout: 8000 });
+  const demoFrame = page.frameLocator('[role="dialog"] iframe[title="BUILDEX Real-Time Website Preview"]');
+  await demoFrame.locator('#bx-site-root h1').first().waitFor({ timeout: 15000 });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, '00b_demo_preview_modal.png') });
+  await page.click('button[aria-label="Close live preview"]');
+
+  // Verify unauthenticated access to /creator redirects to /login
+  await page.goto(`${FRONTEND}/creator`, { waitUntil: 'domcontentloaded' });
+  await page.waitForURL(`${FRONTEND}/login`, { timeout: 10000 });
+  await page.waitForSelector('button:has-text("Continue with Google")', { timeout: 10000 });
+  await page.waitForSelector('button:has-text("Continue with GitHub")', { timeout: 10000 });
+
+  // Verify Forgot Password 6-digit OTP UI flow
+  await page.click('button:has-text("Forgot password?")');
+  await page.waitForSelector('button:has-text("Send 6-Digit OTP")', { timeout: 5000 });
+  await page.fill('input[type="email"]', email);
+  await page.click('button:has-text("Send 6-Digit OTP")');
+  await page.waitForSelector('[aria-label="6-digit OTP input"]', { timeout: 8000 });
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, '00c_forgot_otp.png') });
+  console.log('[0] Public landing page, demo video placeholder, live demo modal, auth guard & 6-digit OTP UI verified.');
+
+  // Register isolated user in live UI (/signup) with Confirm Password
   await page.goto(`${FRONTEND}/signup`, { waitUntil: 'domcontentloaded' });
   await page.waitForSelector('input[placeholder="Alex Morgan"]', { timeout: 15000 });
   await page.fill('input[placeholder="Alex Morgan"]', 'Visual Parity Verifier');
   await page.fill('input[placeholder="you@company.com"]', email);
-  await page.fill('input[type="password"]', password);
+  const pwInputs = page.locator('input[type="password"]');
+  await pwInputs.nth(0).fill(password);
+  await pwInputs.nth(1).fill(password);
   await page.click('button[type="submit"]');
   await page.waitForSelector('text=Turn Your Ideas Into Real Websites', { timeout: 10000 });
+  assert.ok(page.url().includes('/dashboard'), `Expected redirect to /dashboard after signup, got ${page.url()}`);
   userToken = await page.evaluate(() => localStorage.getItem('buildex_token') || '');
   assert.ok(userToken.length > 10, 'Logged-in token must be stored after signup.');
   const sidebarText = await page.locator('aside').first().textContent().catch(() => '');
   assert.ok(!sidebarText?.includes('Development Studio'), 'Development Studio must be completely removed from sidebar navigation');
-  console.log('[1] Signed up isolated test user on BUILDEX (confirmed Development Studio removed).');
+  assert.ok(sidebarText?.includes('Account Profile') && sidebarText?.includes('Sign Out'), 'Sidebar must include Account Profile and Sign Out');
+  await page.screenshot({ path: path.join(SCREENSHOT_DIR, '00d_dashboard.png') });
+  console.log('[1] Signed up isolated test user -> /dashboard (confirmed Account Profile, Sign Out, zero Development Studio).');
 
   // 2. Creator Workflow -> Sprout LMS Multi-Page & Customization Studio
   await page.goto(`${FRONTEND}/creator`, { waitUntil: 'domcontentloaded' });
@@ -365,6 +404,12 @@ try {
       await standalonePage.screenshot({ path: path.join(SCREENSHOT_DIR, '05_vscode_export_mobile.png') });
     }
   }
+
+  // Verify Account Profile page & Sign Out redirect back to public Landing Page
+  await page.goto(`${FRONTEND}/profile`, { waitUntil: 'domcontentloaded' });
+  await page.waitForSelector('text=Connected Accounts', { timeout: 10000 });
+  await page.click('aside button:has-text("Sign Out")');
+  await page.waitForSelector('h1:has-text("Imagine It.")', { timeout: 10000 });
 
   assert.strictEqual(pageErrors.length, 0, `Unexpected BUILDEX UI errors: ${pageErrors.join('; ')}`);
   assert.strictEqual(standaloneErrors.length, 0, `Unexpected Standalone Export errors: ${standaloneErrors.join('; ')}`);

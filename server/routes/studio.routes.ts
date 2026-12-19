@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { resolveRequestUserId } from '../middleware/auth.middleware';
+import { requireAuthenticatedUser } from '../middleware/auth.middleware';
 import { ProjectRepo } from '../db/repositories/project.repo';
 import { AnalysisRepo } from '../db/repositories/analysis.repo';
 import { QualityService } from '../services/quality.service';
@@ -7,12 +7,14 @@ import { SandboxService } from '../services/sandbox.service';
 import { ExportService, ExportValidationError } from '../services/export.service';
 
 export const studioRouter = Router();
+studioRouter.use(requireAuthenticatedUser);
+const resolveAuthId = (req: Request) => (req as any).authUserId as string;
 const quality = QualityService.getInstance();
 const sandbox = SandboxService.getInstance();
 const exporter = ExportService.getInstance();
 
 studioRouter.post('/quality/run/:projectId', async (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const project = ProjectRepo.getOwned(req.params.projectId, userId);
   if (!project) return res.status(404).json({ error: 'Project not found.' });
 
@@ -21,7 +23,7 @@ studioRouter.post('/quality/run/:projectId', async (req: Request, res: Response)
 });
 
 studioRouter.get('/quality/latest/:projectId', (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const project = ProjectRepo.getOwned(req.params.projectId, userId);
   if (!project) return res.status(404).json({ error: 'Project not found.' });
 
@@ -31,7 +33,7 @@ studioRouter.get('/quality/latest/:projectId', (req: Request, res: Response) => 
 });
 
 studioRouter.post('/sandbox/run', async (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const { projectId, command } = req.body;
   if (!projectId || !command) {
     return res.status(400).json({ error: 'projectId and command are required.' });
@@ -44,7 +46,7 @@ studioRouter.post('/sandbox/run', async (req: Request, res: Response) => {
 });
 
 studioRouter.post('/export/validate/:projectId', async (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   try {
     const validation = await exporter.validateBeforeExport(req.params.projectId, userId);
     res.json({ validation });
@@ -54,7 +56,7 @@ studioRouter.post('/export/validate/:projectId', async (req: Request, res: Respo
 });
 
 studioRouter.get('/export/manifest/:projectId', async (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   try {
     const manifest = await exporter.getExportManifest(req.params.projectId, userId);
     res.json(manifest);
@@ -64,7 +66,7 @@ studioRouter.get('/export/manifest/:projectId', async (req: Request, res: Respon
 });
 
 studioRouter.get('/export/zip/:projectId', async (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const force = req.query.force === 'true' || req.query.force === '1';
   try {
     const { buffer, filename, fileCount } = await exporter.buildProjectZip(req.params.projectId, userId, { force });
@@ -82,7 +84,7 @@ studioRouter.get('/export/zip/:projectId', async (req: Request, res: Response) =
 });
 
 studioRouter.post('/export/github-push/:projectId', async (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const { repoFullName, branch = 'main', token } = req.body;
   try {
     const result = await exporter.pushToAuthorizedGitHub({
@@ -99,7 +101,7 @@ studioRouter.post('/export/github-push/:projectId', async (req: Request, res: Re
 });
 
 studioRouter.get('/export/history/:projectId', (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const project = ProjectRepo.getOwned(req.params.projectId, userId);
   if (!project) return res.status(404).json({ error: 'Project not found.' });
   res.json({ exports: ProjectRepo.listExports(project.id) });

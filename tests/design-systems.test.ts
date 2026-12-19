@@ -11,6 +11,7 @@ import { buildSiteRuntimeData } from '../shared/site-runtime';
 import { getRecommendedCustomization, normalizeCustomization } from '../src/styles/tokens';
 import { RequirementValidatorService } from '../server/services/requirement-validator.service';
 import { requestJson } from '../src/services/api';
+import { DEMO_CATEGORIES, DEMO_WEBSITES } from '../src/data/demoWebsites';
 import type { ProjectSpecification } from '../src/types/buildex';
 
 const SAMPLE_LMS_SPEC: ProjectSpecification = {
@@ -179,5 +180,18 @@ describe('BUILDEX 15 Visual Design Systems & Single-Source-of-Truth Runtime', ()
     expect(css).toContain('bxFloatSlow');
     expect(css).toContain('.bx-scroll-item');
     expect(css).toContain('prefers-reduced-motion');
+  });
+
+  it('compiles all 8 public landing page live website demos across every required category', () => {
+    expect(DEMO_WEBSITES).toHaveLength(8);
+    expect(DEMO_WEBSITES.map((d) => d.category)).toEqual(DEMO_CATEGORIES);
+    for (const demo of DEMO_WEBSITES) {
+      const css = buildDesignSystemCss(demo.customization);
+      expect(css.length).toBeGreaterThan(200);
+      const runtime = buildSiteRuntimeData(demo.spec, demo.customization);
+      expect(runtime.routes.length).toBeGreaterThanOrEqual(4);
+      const rootMatch = matchSiteRoute('/', runtime.routes, runtime.dynamicRoutes || [], runtime.siteMeta.homepageSlug || '/');
+      expect(rootMatch.is404).toBe(false);
+    }
   });
 });

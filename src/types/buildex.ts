@@ -311,6 +311,16 @@ export interface User {
   role: string;
   tier: string;
   email_verified?: number;
+  hasPassword?: boolean;
+  created_at: string;
+}
+
+export interface ConnectedOAuthAccount {
+  id: string;
+  provider: 'google' | 'github';
+  provider_email: string;
+  email_verified: number;
+  avatar_url?: string;
   created_at: string;
 }
 

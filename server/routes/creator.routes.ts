@@ -1,5 +1,5 @@
 import { Router, Request, Response } from 'express';
-import { resolveRequestUserId } from '../middleware/auth.middleware';
+import { requireAuthenticatedUser } from '../middleware/auth.middleware';
 import { ProjectRepo } from '../db/repositories/project.repo';
 import { AnalysisRepo } from '../db/repositories/analysis.repo';
 import { BUILDEX_CORE_CAPABILITIES } from '../services/orchestrator.service';
@@ -20,8 +20,11 @@ creatorRouter.get('/capabilities', (_req: Request, res: Response) => {
   res.json({ capabilities: BUILDEX_CORE_CAPABILITIES });
 });
 
+creatorRouter.use(requireAuthenticatedUser);
+const resolveAuthId = (req: Request) => (req as any).authUserId as string;
+
 creatorRouter.post('/understand', async (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const {
     projectId,
     sourceType = 'description',
@@ -155,7 +158,7 @@ creatorRouter.post('/validate-requirements', (req: Request, res: Response) => {
 });
 
 creatorRouter.post('/save-config/:projectId', (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const project = ProjectRepo.getOwned(req.params.projectId, userId);
   if (!project) return res.status(404).json({ error: 'Project not found.' });
 
@@ -178,7 +181,7 @@ creatorRouter.post('/save-config/:projectId', (req: Request, res: Response) => {
 });
 
 creatorRouter.post('/generate/:projectId', async (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const project = ProjectRepo.getOwned(req.params.projectId, userId);
   if (!project) return res.status(404).json({ error: 'Project not found.' });
 
@@ -202,7 +205,7 @@ creatorRouter.post('/generate/:projectId', async (req: Request, res: Response) =
 });
 
 creatorRouter.get('/status/:projectId', (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const project = ProjectRepo.getOwned(req.params.projectId, userId);
   if (!project) return res.status(404).json({ error: 'Project not found.' });
   const run = AnalysisRepo.getLatestPipelineRun(project.id);
@@ -210,7 +213,7 @@ creatorRouter.get('/status/:projectId', (req: Request, res: Response) => {
 });
 
 creatorRouter.post('/analyze-reference', async (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const { projectId, sourceType = 'url', url, githubToken, description, files = [] } = req.body;
 
   if (sourceType === 'url' && !url?.trim()) {
@@ -252,7 +255,7 @@ creatorRouter.post('/analyze-reference', async (req: Request, res: Response) => 
 });
 
 creatorRouter.get('/analysis/:projectId', (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const project = ProjectRepo.getOwned(req.params.projectId, userId);
   if (!project) return res.status(404).json({ error: 'Project not found.' });
   const row = AnalysisRepo.getLatestReport(project.id);
@@ -261,7 +264,7 @@ creatorRouter.get('/analysis/:projectId', (req: Request, res: Response) => {
 });
 
 creatorRouter.post('/recreate/:projectId', async (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const project = ProjectRepo.getOwned(req.params.projectId, userId);
   if (!project) return res.status(404).json({ error: 'Project not found.' });
 

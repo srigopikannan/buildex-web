@@ -3,23 +3,25 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ProjectRepo } from '../db/repositories/project.repo';
 import { AnalysisRepo } from '../db/repositories/analysis.repo';
-import { resolveRequestUserId } from '../middleware/auth.middleware';
+import { requireAuthenticatedUser } from '../middleware/auth.middleware';
 import { PreviewService } from '../services/preview.service';
 import { IdeAssistService } from '../services/ide-assist.service';
 
 export const projectRouter = Router();
+projectRouter.use(requireAuthenticatedUser);
+const resolveAuthId = (req: Request) => (req as any).authUserId as string;
 const previewService = PreviewService.getInstance();
 const ideAssist = IdeAssistService.getInstance();
 const UPLOADS_DIR = path.resolve(process.cwd(), 'data', 'uploads');
 
 projectRouter.get('/', (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const projects = ProjectRepo.list(userId);
   res.json({ projects });
 });
 
 projectRouter.post('/', (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const { name, description, category, tech_stack, source_type, source_input, config } = req.body;
   if (!name?.trim()) {
     return res.status(400).json({ error: 'Project name is required.' });
@@ -39,14 +41,14 @@ projectRouter.post('/', (req: Request, res: Response) => {
 });
 
 projectRouter.get('/:id', (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const project = ProjectRepo.getOwned(req.params.id, userId);
   if (!project) return res.status(404).json({ error: 'Project not found.' });
   res.json({ project });
 });
 
 projectRouter.patch('/:id', (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const { name, description, category, status, tech_stack, config_json } = req.body;
   const updated = ProjectRepo.update(req.params.id, userId, {
     ...(name !== undefined ? { name: String(name).trim() } : {}),
@@ -63,14 +65,14 @@ projectRouter.patch('/:id', (req: Request, res: Response) => {
 });
 
 projectRouter.post('/:id/duplicate', (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const copy = ProjectRepo.duplicate(req.params.id, userId);
   if (!copy) return res.status(404).json({ error: 'Project not found.' });
   res.status(201).json({ project: copy });
 });
 
 projectRouter.delete('/:id', (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const projectId = req.params.id;
   const deleted = ProjectRepo.delete(projectId, userId);
   if (!deleted) return res.status(404).json({ error: 'Project not found.' });
@@ -83,7 +85,7 @@ projectRouter.delete('/:id', (req: Request, res: Response) => {
 });
 
 projectRouter.get('/:id/files', (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const project = ProjectRepo.getOwned(req.params.id, userId);
   if (!project) return res.status(404).json({ error: 'Project not found.' });
   const files = ProjectRepo.getFiles(project.id);
@@ -91,7 +93,7 @@ projectRouter.get('/:id/files', (req: Request, res: Response) => {
 });
 
 projectRouter.post('/:id/files', (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const project = ProjectRepo.getOwned(req.params.id, userId);
   if (!project) return res.status(404).json({ error: 'Project not found.' });
 
@@ -105,7 +107,7 @@ projectRouter.post('/:id/files', (req: Request, res: Response) => {
 });
 
 projectRouter.patch('/:id/files/rename', (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const project = ProjectRepo.getOwned(req.params.id, userId);
   if (!project) return res.status(404).json({ error: 'Project not found.' });
 
@@ -123,7 +125,7 @@ projectRouter.patch('/:id/files/rename', (req: Request, res: Response) => {
 });
 
 projectRouter.delete('/:id/files', (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const project = ProjectRepo.getOwned(req.params.id, userId);
   if (!project) return res.status(404).json({ error: 'Project not found.' });
 
@@ -134,14 +136,14 @@ projectRouter.delete('/:id/files', (req: Request, res: Response) => {
 });
 
 projectRouter.get('/:id/versions', (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const project = ProjectRepo.getOwned(req.params.id, userId);
   if (!project) return res.status(404).json({ error: 'Project not found.' });
   res.json({ versions: ProjectRepo.listVersions(project.id) });
 });
 
 projectRouter.post('/:id/versions', (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const project = ProjectRepo.getOwned(req.params.id, userId);
   if (!project) return res.status(404).json({ error: 'Project not found.' });
   const { summary, diffSummary } = req.body;
@@ -150,7 +152,7 @@ projectRouter.post('/:id/versions', (req: Request, res: Response) => {
 });
 
 projectRouter.post('/:id/versions/:versionId/restore', (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const project = ProjectRepo.getOwned(req.params.id, userId);
   if (!project) return res.status(404).json({ error: 'Project not found.' });
   const ok = ProjectRepo.restoreVersion(project.id, req.params.versionId);
@@ -159,7 +161,7 @@ projectRouter.post('/:id/versions/:versionId/restore', (req: Request, res: Respo
 });
 
 projectRouter.post('/:id/ai-assist', async (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const { prompt, activeFilePath, recentError } = req.body;
   if (!prompt?.trim()) {
     return res.status(400).json({ error: 'Instruction prompt is required.' });
@@ -179,7 +181,7 @@ projectRouter.post('/:id/ai-assist', async (req: Request, res: Response) => {
 });
 
 projectRouter.get('/:id/assets', (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const project = ProjectRepo.getOwned(req.params.id, userId);
   if (!project) return res.status(404).json({ error: 'Project not found.' });
   const assets = AnalysisRepo.listAssets(project.id).map((a: any) => ({
@@ -190,7 +192,7 @@ projectRouter.get('/:id/assets', (req: Request, res: Response) => {
 });
 
 projectRouter.get('/:id/assets/:filename', (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const project = ProjectRepo.getOwned(req.params.id, userId);
   if (!project) return res.status(404).send('Not found');
 
@@ -202,7 +204,7 @@ projectRouter.get('/:id/assets/:filename', (req: Request, res: Response) => {
 });
 
 projectRouter.get('/:id/preview', (req: Request, res: Response) => {
-  const userId = resolveRequestUserId(req);
+  const userId = resolveAuthId(req);
   const project = ProjectRepo.getOwned(req.params.id, userId);
   if (!project) return res.status(404).send('Project not found');
 

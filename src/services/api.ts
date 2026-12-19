@@ -1,6 +1,7 @@
 import type {
   BuildexCustomization,
   BuildexProjectConfig,
+  ConnectedOAuthAccount,
   InputSourceType,
   Project,
   ProjectFile,
@@ -85,10 +86,16 @@ export const BuildexApi = {
     requestJson<{ oauth: { google: boolean; facebook: boolean; github: boolean }; smtpConfigured: boolean }>(
       `${API}/auth/providers`
     ),
-  register: (name: string, email: string, password: string) =>
-    requestJson<{ success: boolean; token: string; user: User }>(`${API}/auth/register`, {
+  register: (name: string, email: string, password: string, confirmPassword?: string) =>
+    requestJson<{
+      success: boolean;
+      token: string;
+      user: User;
+      verificationEmailSent?: boolean;
+      smtpConfigured?: boolean;
+    }>(`${API}/auth/register`, {
       method: 'POST',
-      body: JSON.stringify({ name, email, password })
+      body: JSON.stringify({ name, email, password, confirmPassword })
     }),
   login: (email: string, password: string) =>
     requestJson<{ success: boolean; token: string; user: User }>(`${API}/auth/login`, {
@@ -98,16 +105,36 @@ export const BuildexApi = {
   logout: () => requestJson<{ success: boolean }>(`${API}/auth/logout`, { method: 'POST' }),
   getMe: () => requestJson<{ user: User | null }>(`${API}/auth/me`),
   forgotPassword: (email: string) =>
-    requestJson<{ success: boolean; smtpConfigured: boolean; message: string }>(`${API}/auth/forgot-password`, {
+    requestJson<{
+      success: boolean;
+      smtpConfigured: boolean;
+      emailSent: boolean;
+      expiresInSeconds: number;
+      resendCooldownSeconds: number;
+      message: string;
+    }>(`${API}/auth/forgot-password`, {
       method: 'POST',
       body: JSON.stringify({ email })
     }),
-  resetPassword: (token: string, password: string) =>
+  verifyOtp: (email: string, otp: string) =>
+    requestJson<{ success: boolean; resetToken: string; message: string }>(`${API}/auth/verify-otp`, {
+      method: 'POST',
+      body: JSON.stringify({ email, otp })
+    }),
+  resetPassword: (resetToken: string, password: string, confirmPassword?: string) =>
     requestJson<{ success: boolean; message: string }>(`${API}/auth/reset-password`, {
       method: 'POST',
-      body: JSON.stringify({ token, password })
+      body: JSON.stringify({ token: resetToken, resetToken, password, confirmPassword })
     }),
-  requestVerification: () => requestJson<{ success: boolean; message: string }>(`${API}/auth/request-verification`, { method: 'POST' }),
+  getConnectedAccounts: () =>
+    requestJson<{ accounts: ConnectedOAuthAccount[]; hasPassword: boolean }>(`${API}/auth/connected-accounts`),
+  unlinkOAuth: (provider: 'google' | 'github') =>
+    requestJson<{ success: boolean }>(`${API}/auth/oauth/${provider}`, { method: 'DELETE' }),
+  requestVerification: () =>
+    requestJson<{ success: boolean; smtpConfigured?: boolean; sent?: boolean; message: string }>(
+      `${API}/auth/request-verification`,
+      { method: 'POST' }
+    ),
   verifyEmail: (token: string) =>
     requestJson<{ success: boolean; message: string }>(`${API}/auth/verify-email`, {
       method: 'POST',
@@ -126,10 +153,10 @@ export const BuildexApi = {
   listSessions: () => requestJson<{ sessions: any[] }>(`${API}/auth/sessions`),
   revokeSession: (sessionId: string) =>
     requestJson<{ success: boolean }>(`${API}/auth/sessions/${sessionId}`, { method: 'DELETE' }),
-  deleteAccount: (password: string) =>
+  deleteAccount: (password?: string) =>
     requestJson<{ success: boolean }>(`${API}/auth/account`, {
       method: 'DELETE',
-      body: JSON.stringify({ password })
+      body: JSON.stringify({ password: password || '' })
     }),
   getSettings: () =>
     requestJson<{

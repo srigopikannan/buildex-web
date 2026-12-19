@@ -56,6 +56,14 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const refreshProjects = useCallback(
     async (selectId?: string): Promise<Project[]> => {
+      if (!user) {
+        setProjects([]);
+        setActiveProject(null);
+        setFiles([]);
+        setActiveFile(null);
+        setLoading(false);
+        return [];
+      }
       setLoading(true);
       try {
         const res = await BuildexApi.listProjects();
@@ -84,7 +92,7 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
         setLoading(false);
       }
     },
-    [selectProject]
+    [selectProject, user]
   );
 
   const refreshFiles = useCallback(

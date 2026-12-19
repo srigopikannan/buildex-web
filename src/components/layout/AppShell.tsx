@@ -11,7 +11,7 @@ import {
   Menu,
   X,
   User as UserIcon,
-  LogIn
+  LogOut
 } from 'lucide-react';
 import { BuildexLogo, BuildexMark } from '../common/BuildexLogo';
 import { useProject } from '../../context/ProjectContext';
@@ -22,34 +22,38 @@ import { Button } from '../ui/Button';
 import type { WebsiteCategory } from '../../types/buildex';
 
 export type AppRoute =
+  | 'landing'
   | 'home'
   | 'projects'
   | 'creator'
   | 'settings'
+  | 'profile'
   | 'login'
   | 'signup'
   | 'forgot-password'
   | 'reset-password'
+  | 'verify-email'
   | 'privacy-policy'
   | 'terms'
   | 'cookie-policy';
 
 interface AppShellProps {
   activeRoute: AppRoute;
-  onNavigate: (route: AppRoute) => void;
+  onNavigate: (route: AppRoute, opts?: { signedOut?: boolean }) => void;
   children: React.ReactNode;
 }
 
-const NAV_ITEMS: Array<{ id: 'home' | 'projects' | 'creator' | 'settings'; label: string; icon: any }> = [
+const NAV_ITEMS: Array<{ id: 'home' | 'projects' | 'creator' | 'settings' | 'profile'; label: string; icon: any }> = [
   { id: 'home', label: 'Home', icon: Home },
   { id: 'projects', label: 'My Projects', icon: FolderKanban },
   { id: 'creator', label: 'Website Creator', icon: Wand2 },
-  { id: 'settings', label: 'Settings', icon: Settings }
+  { id: 'settings', label: 'Settings', icon: Settings },
+  { id: 'profile', label: 'Account Profile', icon: UserIcon }
 ];
 
 export const AppShell: React.FC<AppShellProps> = ({ activeRoute, onNavigate, children }) => {
   const { projects, activeProject, selectProject, createProject } = useProject();
-  const { user } = useAuth();
+  const { user, logout } = useAuth();
 
   const [collapsed, setCollapsed] = useState<boolean>(() => localStorage.getItem('buildex_sidebar_collapsed') === 'true');
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
@@ -218,13 +222,13 @@ export const AppShell: React.FC<AppShellProps> = ({ activeRoute, onNavigate, chi
           </nav>
         </div>
 
-        {/* Account & Legal Footer */}
-        <div className="p-3 border-t border-[#E8E7ED] space-y-2.5">
-          {user ? (
+        {/* Account Profile & Sign Out Footer */}
+        <div className="p-3 border-t border-[#E8E7ED] space-y-2">
+          {user && (
             <button
               type="button"
               onClick={() => {
-                onNavigate('settings');
+                onNavigate('profile');
                 setMobileMenuOpen(false);
               }}
               title={isCollapsed ? user.name : undefined}
@@ -242,22 +246,23 @@ export const AppShell: React.FC<AppShellProps> = ({ activeRoute, onNavigate, chi
                 </div>
               )}
             </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => {
-                onNavigate('login');
-                setMobileMenuOpen(false);
-              }}
-              title={isCollapsed ? 'Sign In' : undefined}
-              className={`w-full flex items-center ${
-                isCollapsed ? 'justify-center p-2' : 'justify-center gap-2 px-3 py-2'
-              } rounded-xl bg-[#F1EFFA] hover:bg-[#E5E0F8] text-[#5B4BC4] text-xs font-semibold transition`}
-            >
-              <LogIn className="w-3.5 h-3.5 shrink-0" />
-              {!isCollapsed && <span>Sign In / Account</span>}
-            </button>
           )}
+
+          <button
+            type="button"
+            onClick={async () => {
+              await logout();
+              setMobileMenuOpen(false);
+              onNavigate('landing', { signedOut: true });
+            }}
+            title={isCollapsed ? 'Sign Out' : undefined}
+            className={`w-full flex items-center ${
+              isCollapsed ? 'justify-center p-2' : 'justify-center gap-2 px-3 py-2'
+            } rounded-xl border border-[#E8E7ED] bg-white hover:bg-[#FCEEEF] hover:border-[#F7C6CB] hover:text-[#9B2934] text-[#657087] text-xs font-semibold transition`}
+          >
+            <LogOut className="w-3.5 h-3.5 shrink-0" />
+            {!isCollapsed && <span>Sign Out</span>}
+          </button>
 
           {!isCollapsed && (
             <div className="flex items-center justify-between px-1 text-[10px] text-[#8A93A6]">
