@@ -306,27 +306,30 @@ export const BuildexApi = {
       `${API}/studio/sandbox/run`,
       { method: 'POST', body: JSON.stringify({ projectId, command }) }
     ),
-  validateExport: (projectId: string) =>
-    requestJson<{ validation: any }>(
-      `${API}/studio/export/validate/${projectId}`,
-      { method: 'POST' }
+  generateAiPrompt: (projectId: string, opts?: { config?: BuildexProjectConfig; variant?: number }) =>
+    requestJson<{ prompt: string; variant: number; generatedAt: string }>(
+      `${API}/studio/design-system/prompt/${projectId}`,
+      { method: 'POST', body: JSON.stringify(opts || {}) }
     ),
-  getExportManifest: (projectId: string) =>
+  getDesignSystemManifest: (projectId: string) =>
     requestJson<{
-      project: { id: string; name: string; category: string; techStack: string };
-      validation: any;
-      documentation: Record<string, string>;
-    }>(`${API}/studio/export/manifest/${projectId}`),
-  downloadProjectZip: async (
+      projectId: string;
+      projectName: string;
+      folderName: string;
+      designSystem: { id: string; name: string; tagline: string };
+      files: Array<{ filename: string; description: string; sizeBytes: number }>;
+      fileCount: number;
+      prompt: string;
+    }>(`${API}/studio/design-system/manifest/${projectId}`),
+  downloadDesignSystemZip: async (
     projectId: string,
     opts?: {
-      force?: boolean;
       onProgress?: (pct: number, detail: string) => void;
     }
   ): Promise<{ blobUrl: string; filename: string; byteLength: number; fileCount: number }> => {
     const token = typeof window !== 'undefined' ? localStorage.getItem('buildex_token') : null;
-    const url = `${API}/studio/export/zip/${projectId}${opts?.force ? '?force=true' : ''}`;
-    opts?.onProgress?.(18, 'Validating project structure, dependencies, and build...');
+    const url = `${API}/studio/design-system/zip/${projectId}`;
+    opts?.onProgress?.(20, 'Compiling reusable design tokens, CSS, and JSON specs...');
 
     const res = await fetch(url, {
       credentials: 'include',
@@ -335,18 +338,16 @@ export const BuildexApi = {
 
     if (!res.ok) {
       const { data, rawText } = await parseResponseBodyOnce<any>(res);
-      const err: any = new Error(formatHttpErrorMessage(res, data, rawText, 'Export failed'));
-      err.validation = data?.validation;
-      throw err;
+      throw new Error(formatHttpErrorMessage(res, data, rawText, 'Design System ZIP export failed'));
     }
 
     const disp = res.headers.get('Content-Disposition') || '';
     const fnMatch = disp.match(/filename="?([^"]+)"?/i);
-    const filename = fnMatch ? fnMatch[1] : `project-${projectId}-buildex.zip`;
-    const fileCount = Number(res.headers.get('X-Export-File-Count') || '0');
+    const filename = fnMatch ? fnMatch[1] : `project-${projectId}-design-system.zip`;
+    const fileCount = Number(res.headers.get('X-Export-File-Count') || '12');
     const contentLength = Number(res.headers.get('Content-Length') || '0');
 
-    opts?.onProgress?.(48, 'Packaging complete standalone source tree into ZIP archive...');
+    opts?.onProgress?.(55, 'Packaging 12 reusable design-system files into ZIP...');
 
     let blob: Blob;
     if (res.body && typeof res.body.getReader === 'function') {
@@ -360,7 +361,7 @@ export const BuildexApi = {
           chunks.push(value);
           received += value.byteLength;
           if (contentLength > 0) {
-            const pct = Math.min(96, 48 + Math.round((received / contentLength) * 48));
+            const pct = Math.min(96, 55 + Math.round((received / contentLength) * 41));
             opts?.onProgress?.(pct, `Downloading ZIP (${Math.round(received / 1024)} KB)...`);
           }
         }
@@ -370,14 +371,9 @@ export const BuildexApi = {
       blob = await res.blob();
     }
 
-    opts?.onProgress?.(100, 'ZIP archive ready and downloaded.');
+    opts?.onProgress?.(100, 'Design System ZIP ready.');
     const blobUrl = URL.createObjectURL(blob);
     return { blobUrl, filename, byteLength: blob.size, fileCount };
   },
-  pushGitHub: (projectId: string, payload: { repoFullName: string; branch: string; token: string }) =>
-    requestJson<{ success: boolean; repository: string; branch: string; uploadedCount: number; url: string }>(
-      `${API}/studio/export/github-push/${projectId}`,
-      { method: 'POST', body: JSON.stringify(payload) }
-    ),
   getExportHistory: (projectId: string) => requestJson<{ exports: any[] }>(`${API}/studio/export/history/${projectId}`)
 };

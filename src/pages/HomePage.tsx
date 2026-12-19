@@ -45,11 +45,11 @@ const SHOWCASE_PANELS = [
   },
   {
     id: 'code',
-    label: '3. Production Export',
+    label: '3. Prompt & Tokens',
     icon: Code2,
-    title: 'Code Generation & Launch',
-    subtitle: 'Full-stack React, Next.js, Vue, Node.js, Python & SEO packages ready to preview & download.',
-    previewLines: ['src/App.tsx · src/styles/tokens.css', 'public/sitemap.xml · public/robots.txt', 'tests/app.test.ts · Dockerfile']
+    title: 'AI Prompt & Design System ZIP',
+    subtitle: 'Generate a detailed AI coding prompt and export 12 reusable design-system JSON, CSS & docs files.',
+    previewLines: ['design-tokens.json · colors.json · typography.json', 'design-system.css · animations.json · layout-config.json', 'Personalized AI Prompt (Copy / Download / Regenerate)']
   }
 ];
 
@@ -184,7 +184,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
               </AnimatePresence>
 
               <div className="flex items-center justify-between text-[11px] text-[#657087] pt-1">
-                <span>Workflow: Describe → Customize → Review → Generate</span>
+                <span>Workflow: Idea → Customize → Generate → AI Prompt &amp; Design ZIP</span>
                 <span className="text-[#B78A68] font-semibold">Launch Ready</span>
               </div>
             </div>
@@ -229,7 +229,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
             },
             {
               title: 'My Projects',
-              desc: 'Preview, test & export ZIPs',
+              desc: 'Preview, AI prompt & token ZIPs',
               icon: FolderKanban,
               accent: 'bg-[#182238] text-white',
               onClick: () => onNavigate('projects')

@@ -21,7 +21,7 @@ import { Input, Textarea } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { EmptyState, PageTransition, StaggerGrid, StaggerItem } from '../components/ui/MotionPrimitives';
 import { BuildexApi } from '../services/api';
-import { ExportDeployModal, type ExportModalTab } from '../components/workspace/ExportDeployModal';
+import { DesignSystemExportModal } from '../components/workspace/DesignSystemExportModal';
 import { WorkflowTestingModal } from '../components/workspace/WorkflowTestingModal';
 import type { AppRoute } from '../components/layout/AppShell';
 import type { Project, ProjectFile, WebsiteCategory } from '../types/buildex';
@@ -53,8 +53,7 @@ export const MyProjectsPage: React.FC<MyProjectsPageProps> = ({ onNavigate }) =>
   const [testingProject, setTestingProject] = useState<Project | null>(null);
   const [testingFiles, setTestingFiles] = useState<ProjectFile[]>([]);
   const [exportProject, setExportProject] = useState<Project | null>(null);
-  const [exportTab, setExportTab] = useState<ExportModalTab>('export');
-  const [exportAutoZip, setExportAutoZip] = useState(false);
+  const [exportTab, setExportTab] = useState<'zip' | 'prompt'>('zip');
 
   const filteredProjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -150,7 +149,7 @@ export const MyProjectsPage: React.FC<MyProjectsPageProps> = ({ onNavigate }) =>
         <div>
           <h1 className="font-display text-3xl font-bold text-[#182238]">My Projects</h1>
           <p className="text-xs sm:text-sm text-[#657087] mt-1">
-            Manage your websites, generated codebases, exports, and versions isolated to your account.
+            Manage your website designs, live previews, AI prompts, and reusable design system exports isolated to your account.
           </p>
         </div>
 
@@ -365,12 +364,11 @@ export const MyProjectsPage: React.FC<MyProjectsPageProps> = ({ onNavigate }) =>
                           size="xs"
                           variant="outline"
                           onClick={() => {
-                            setExportTab('export');
-                            setExportAutoZip(false);
+                            setExportTab('zip');
                             setExportProject(project);
                           }}
-                          title="Export Complete Project ZIP"
-                          aria-label="Export Complete Project ZIP"
+                          title="AI Prompt & Design System ZIP"
+                          aria-label="AI Prompt & Design System ZIP"
                         >
                           <Download className="w-3.5 h-3.5" />
                         </Button>
@@ -466,13 +464,12 @@ export const MyProjectsPage: React.FC<MyProjectsPageProps> = ({ onNavigate }) =>
                 onClick={() => {
                   const target = previewProject;
                   setPreviewProject(null);
-                  setExportTab('export');
-                  setExportAutoZip(true);
+                  setExportTab('zip');
                   setExportProject(target);
                 }}
                 leftIcon={<Download className="w-4 h-4" />}
               >
-                Download Complete Project
+                AI Prompt &amp; Design System ZIP
               </Button>
               <Button
                 variant="secondary"
@@ -533,12 +530,11 @@ export const MyProjectsPage: React.FC<MyProjectsPageProps> = ({ onNavigate }) =>
       })()}
 
       {exportProject && (
-        <ExportDeployModal
+        <DesignSystemExportModal
           open={Boolean(exportProject)}
           projectId={exportProject.id}
           projectName={exportProject.name}
           initialTab={exportTab}
-          autoStartZip={exportAutoZip}
           onClose={() => setExportProject(null)}
         />
       )}

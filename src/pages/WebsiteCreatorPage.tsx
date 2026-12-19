@@ -12,19 +12,20 @@ import { StepUnderstand } from '../components/creator/StepUnderstand';
 import { StepCustomize, type CategoryTabId } from '../components/creator/StepCustomize';
 import { StepReview } from '../components/creator/StepReview';
 import { StepGenerate } from '../components/creator/StepGenerate';
-import { ExportDeployModal, type ExportModalTab } from '../components/workspace/ExportDeployModal';
+import { StepResults } from '../components/creator/StepResults';
 import { WorkflowTestingModal } from '../components/workspace/WorkflowTestingModal';
 import type { AppRoute } from '../components/layout/AppShell';
 import type { BuildexCustomization, BuildexProjectConfig, QualityCheckResult, WebsiteAnalysisReport } from '../types/buildex';
 
-type CreatorStage = 'describe' | 'analyze-results' | 'understand' | 'customize' | 'review' | 'generate';
+type CreatorStage = 'describe' | 'analyze-results' | 'understand' | 'customize' | 'review' | 'generate' | 'results';
 
 const WORKFLOW_STEPS: Array<{ id: CreatorStage; label: string }> = [
   { id: 'describe', label: 'Describe' },
   { id: 'understand', label: 'Understand' },
   { id: 'customize', label: 'Customize' },
   { id: 'review', label: 'Review' },
-  { id: 'generate', label: 'Generate' }
+  { id: 'generate', label: 'Generate' },
+  { id: 'results', label: 'Results' }
 ];
 
 export const WebsiteCreatorPage: React.FC<{
@@ -42,7 +43,7 @@ export const WebsiteCreatorPage: React.FC<{
   const [analysisReport, setAnalysisReport] = useState<WebsiteAnalysisReport | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
-  const [customizeInitialTab, setCustomizeInitialTab] = useState<CategoryTabId>('typography');
+  const [customizeInitialTab, setCustomizeInitialTab] = useState<CategoryTabId>('pages');
 
   // Undo / Redo & Non-blocking Auto-Save state for Customization Studio
   const [undoStack, setUndoStack] = useState<BuildexCustomization[]>([]);
@@ -63,12 +64,8 @@ export const WebsiteCreatorPage: React.FC<{
   ]);
   const [genError, setGenError] = useState<string | null>(null);
   const [qualityResult, setQualityResult] = useState<QualityCheckResult | null>(null);
-  const [generatedFileCount, setGeneratedFileCount] = useState(0);
-  const [exportOpen, setExportOpen] = useState(false);
   const [testingOpen, setTestingOpen] = useState(false);
   const [requestedPreviewRoute, setRequestedPreviewRoute] = useState<string | null>(null);
-  const [exportTab, setExportTab] = useState<ExportModalTab>('export');
-  const [exportAutoZip, setExportAutoZip] = useState(false);
 
   // Hydrate existing project config only when opening an existing project directly
   useEffect(() => {
@@ -352,10 +349,10 @@ export const WebsiteCreatorPage: React.FC<{
       setGenStatus('completed');
       setGenProgress(100);
       setQualityResult(res.quality);
-      setGeneratedFileCount(res.fileCount);
       await selectProject(workingProjectId);
       await refreshFiles(workingProjectId);
-      notify(`"${config.specification.websiteName}" generated cleanly!`, 'success');
+      setStage('results');
+      notify(`"${config.specification.websiteName}" design ready! AI Prompt & Design System ZIP unlocked.`, 'success');
     } catch (err: any) {
       setGenStatus('failed');
       setGenError(err.message || 'Generation failed');
@@ -478,24 +475,25 @@ export const WebsiteCreatorPage: React.FC<{
 
       {stage === 'generate' && (
         <StepGenerate
-          projectId={workingProjectId}
           projectName={config?.specification.websiteName || 'Your Website'}
           progress={genProgress}
           status={genStatus}
           stages={genStages}
-          pages={config?.customization.pages || []}
-          requestedRoute={requestedPreviewRoute}
           errorMessage={genError}
           qualityResult={qualityResult}
-          generatedFileCount={generatedFileCount || files.length}
+          onRetry={handleGenerate}
+          onViewResults={() => setStage('results')}
+        />
+      )}
+
+      {stage === 'results' && config && (
+        <StepResults
+          projectId={workingProjectId}
+          config={config}
+          qualityResult={qualityResult}
+          requestedRoute={requestedPreviewRoute}
           onBackToCustomize={() => setStage('customize')}
           onOpenTesting={() => setTestingOpen(true)}
-          onOpenExport={(tab, autoStartZip = false) => {
-            setExportTab(tab);
-            setExportAutoZip(autoStartZip);
-            setExportOpen(true);
-          }}
-          onRetry={handleGenerate}
         />
       )}
 
@@ -509,17 +507,6 @@ export const WebsiteCreatorPage: React.FC<{
           previewUrl={`/api/projects/${workingProjectId}/preview`}
           onOpenPreviewPage={(slug) => setRequestedPreviewRoute(slug)}
           onPageStatusUpdate={() => {}}
-        />
-      )}
-
-      {workingProjectId && (
-        <ExportDeployModal
-          open={exportOpen}
-          projectId={workingProjectId}
-          projectName={config?.specification.websiteName || activeProject?.name || 'Your Website'}
-          initialTab={exportTab}
-          autoStartZip={exportAutoZip}
-          onClose={() => setExportOpen(false)}
         />
       )}
     </PageTransition>

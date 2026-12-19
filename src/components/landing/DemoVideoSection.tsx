@@ -128,15 +128,15 @@ const WORKFLOW_STEPS = [
   },
   {
     step: 8,
-    title: 'Export the source code',
-    caption: 'Download a standalone ZIP archive that opens cleanly in VS Code and runs completely independently of BUILDEX.',
+    title: 'AI Prompt & Design System ZIP',
+    caption: 'Copy or download a tailored AI prompt and export a clean 12-file reusable Design System ZIP (tokens, CSS & JSON specs).',
     icon: FolderArchive,
-    badge: 'Standalone ZIP Export',
+    badge: 'Prompt & Design System',
     preview: {
-      heading: 'Ready for Visual Studio Code',
+      heading: 'Reusable Design System Export',
       lines: [
-        'Complete frontend, backend, migrations, .env.example & README',
-        'Run npm install && npm run dev — zero BUILDEX lock-in.'
+        'design-tokens.json · colors.json · typography.json · spacing.json',
+        'design-system.css · animations.json · Personalized AI Prompt'
       ],
       accent: '#182238'
     }
@@ -214,10 +214,10 @@ export const DemoVideoSection: React.FC = () => {
       <div className="text-center max-w-2xl mx-auto space-y-3 mb-10">
         <Badge tone="lavender">How BUILDEX Works</Badge>
         <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#182238]">
-          From idea to standalone source code in 8 clear steps.
+          From idea to reusable design system in 8 clear steps.
         </h2>
         <p className="text-sm sm:text-base text-[#657087] leading-relaxed">
-          Walk through the full creation pipeline—from natural-language requirements and live design customization to automated testing and VS Code export.
+          Walk through the full creation pipeline—from natural-language requirements and live design customization to AI prompt generation and Design System ZIP export.
         </p>
       </div>
 

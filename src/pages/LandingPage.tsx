@@ -57,8 +57,8 @@ const CAPABILITIES = [
   },
   {
     icon: Download,
-    title: 'Standalone VS Code ZIP Export',
-    description: 'Download full editable source code, backend scaffolds, database schemas, and docs. Zero BUILDEX runtime dependency.'
+    title: 'AI Prompt & Design System ZIP',
+    description: 'Receive a tailored AI prompt plus a clean 12-file reusable Design System ZIP (tokens, JSON specs, CSS, and docs).'
   },
   {
     icon: ShieldCheck,
@@ -241,7 +241,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
             </h1>
 
             <p className="text-sm sm:text-lg text-[#657087] leading-relaxed max-w-xl">
-              Transform your ideas into fully functional websites using AI. Design, customize, develop and export your website from one intelligent platform.
+              Transform your ideas into cohesive website designs using AI. Customize every detail, preview live, generate tailored AI prompts, and export reusable design systems from one platform.
             </p>
 
             <div className="flex flex-wrap items-center gap-3.5 pt-2">
@@ -266,7 +266,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                 <CheckCircle2 className="w-3.5 h-3.5 text-[#269B73]" /> Live Responsive Preview
               </span>
               <span className="inline-flex items-center gap-1.5">
-                <CheckCircle2 className="w-3.5 h-3.5 text-[#269B73]" /> Standalone ZIP Export
+                <CheckCircle2 className="w-3.5 h-3.5 text-[#269B73]" /> AI Prompt &amp; Design System ZIP
               </span>
             </div>
           </motion.div>
@@ -349,8 +349,8 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
                         <div className="text-sm font-bold text-[#182238]">100%</div>
                       </div>
                       <div className="rounded-xl bg-white border border-[#E8E7ED] p-2.5">
-                        <div className="text-[9px] text-[#657087]">Export Ready</div>
-                        <div className="text-sm font-bold text-[#269B73]">VS Code</div>
+                        <div className="text-[9px] text-[#657087]">Design Export</div>
+                        <div className="text-sm font-bold text-[#269B73]">12 Files</div>
                       </div>
                     </div>
                   </div>
@@ -514,7 +514,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({ onNavigate }) => {
             Ready to launch your next website?
           </h2>
           <p className="relative z-10 text-sm sm:text-base text-white/75 max-w-xl mx-auto">
-            Create your free BUILDEX workspace to generate, customize, test, and download complete standalone source code.
+            Create your free BUILDEX workspace to design websites visually, preview across viewports, generate AI prompts, and download reusable design systems.
           </p>
           <div className="relative z-10 flex flex-wrap items-center justify-center gap-3 pt-2">
             <Button

@@ -4,7 +4,7 @@ import { ProjectRepo } from '../db/repositories/project.repo';
 import { AnalysisRepo } from '../db/repositories/analysis.repo';
 import { QualityService } from '../services/quality.service';
 import { SandboxService } from '../services/sandbox.service';
-import { ExportService, ExportValidationError } from '../services/export.service';
+import { ExportService } from '../services/export.service';
 
 export const studioRouter = Router();
 studioRouter.use(requireAuthenticatedUser);
@@ -45,58 +45,43 @@ studioRouter.post('/sandbox/run', async (req: Request, res: Response) => {
   res.json(result);
 });
 
-studioRouter.post('/export/validate/:projectId', async (req: Request, res: Response) => {
+// ==================== AI PROMPT & DESIGN SYSTEM ZIP EXPORT ====================
+
+studioRouter.post('/design-system/prompt/:projectId', (req: Request, res: Response) => {
   const userId = resolveAuthId(req);
   try {
-    const validation = await exporter.validateBeforeExport(req.params.projectId, userId);
-    res.json({ validation });
+    const result = exporter.generateAiPrompt(req.params.projectId, userId, {
+      config: req.body?.config,
+      variant: req.body?.variant
+    });
+    res.json(result);
   } catch (err: any) {
     res.status(404).json({ error: err.message });
   }
 });
 
-studioRouter.get('/export/manifest/:projectId', async (req: Request, res: Response) => {
+studioRouter.get('/design-system/manifest/:projectId', (req: Request, res: Response) => {
   const userId = resolveAuthId(req);
   try {
-    const manifest = await exporter.getExportManifest(req.params.projectId, userId);
+    const manifest = exporter.getDesignSystemManifest(req.params.projectId, userId);
     res.json(manifest);
   } catch (err: any) {
     res.status(404).json({ error: err.message });
   }
 });
 
-studioRouter.get('/export/zip/:projectId', async (req: Request, res: Response) => {
+studioRouter.get('/design-system/zip/:projectId', async (req: Request, res: Response) => {
   const userId = resolveAuthId(req);
-  const force = req.query.force === 'true' || req.query.force === '1';
   try {
-    const { buffer, filename, fileCount } = await exporter.buildProjectZip(req.params.projectId, userId, { force });
+    const { buffer, filename, fileCount } = await exporter.buildDesignSystemZip(req.params.projectId, userId);
     res.setHeader('Content-Type', 'application/zip');
     res.setHeader('Content-Length', String(buffer.length));
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);
     res.setHeader('X-Export-File-Count', String(fileCount));
+    res.setHeader('X-Export-Scope', 'design-system-only');
     res.send(buffer);
   } catch (err: any) {
-    if (err instanceof ExportValidationError) {
-      return res.status(409).json({ error: err.message, validation: err.validation });
-    }
     res.status(404).json({ error: err.message });
-  }
-});
-
-studioRouter.post('/export/github-push/:projectId', async (req: Request, res: Response) => {
-  const userId = resolveAuthId(req);
-  const { repoFullName, branch = 'main', token } = req.body;
-  try {
-    const result = await exporter.pushToAuthorizedGitHub({
-      projectId: req.params.projectId,
-      userId,
-      repoFullName,
-      branch,
-      token
-    });
-    res.json(result);
-  } catch (err: any) {
-    res.status(400).json({ error: err.message });
   }
 });
 

@@ -426,31 +426,6 @@ export default {
     });
   }
 
-  // VS Code recommended extensions & workspace comfort defaults
-  const recExtensions = ['bradlc.vscode-tailwindcss', 'esbenp.prettier-vscode', 'dbaeumer.vscode-eslint'];
-  if (isVue) recExtensions.push('Vue.volar');
-  if (c.techStack.backend === 'Python') recExtensions.push('ms-python.python');
-
-  files.push({
-    path: '.vscode/extensions.json',
-    language: 'json',
-    content: JSON.stringify({ recommendations: recExtensions }, null, 2)
-  });
-
-  files.push({
-    path: '.vscode/settings.json',
-    language: 'json',
-    content: JSON.stringify(
-      {
-        'editor.formatOnSave': true,
-        'editor.tabSize': 2,
-        'files.eol': '\n'
-      },
-      null,
-      2
-    )
-  });
-
   // Deployment configuration tailored to target & stack (ALWAYS preserve SPA rewrites so direct URLs never 404!)
   if (c.techStack.deployment === 'Vercel' || c.techStack.frontend === 'Next.js' || !isNext) {
     files.push({
@@ -724,7 +699,6 @@ export function buildFolderTreeDiagram(ctx: ScaffoldContext): string {
   lines.push('│   └── API_DOCUMENTATION.md');
   lines.push('├── tests/');
   lines.push(`│   └── app.test.${tsExt}`);
-  lines.push('├── .vscode/');
   lines.push('├── .env.example');
   lines.push('├── .gitignore');
   lines.push('├── package.json');
@@ -775,7 +749,6 @@ ${folderTree}
 
 ## 4. Prerequisites
 - **Node.js** v20.x or v22.x+ (\`node -v\`) and **npm** v10+
-- **Visual Studio Code** (recommended editor)
 ${hasPythonBackend ? '- **Python 3.10+** and `pip` (for the FastAPI backend)\n' : ''}${
     c.techStack.database === 'PostgreSQL'
       ? '- PostgreSQL 15+ instance\n'
@@ -786,19 +759,16 @@ ${hasPythonBackend ? '- **Python 3.10+** and `pip` (for the FastAPI backend)\n' 
       : ''
   }
 
-## 5. Installation & VS Code Quick Start
-1. Extract \`${slug}-buildex.zip\` into a clean folder.
-2. Open the extracted \`${slug}\` folder in **Visual Studio Code** (\`File -> Open Folder\`).
-3. Open the VS Code integrated terminal (\`Ctrl + \`\`).
-4. Install dependencies:
+## 5. Installation & Quick Start
+1. Install dependencies:
 \`\`\`bash
 npm install
 ${hasPythonBackend ? 'pip install -r backend/requirements.txt\n' : ''}\`\`\`
-5. Create your local environment file from \`.env.example\`:
+2. Create your local environment file from \`.env.example\`:
 \`\`\`bash
 cp .env.example .env
 \`\`\`
-${hasDb ? `6. Initialize the database:\n\`\`\`bash\nnpm run db:setup\n\`\`\`\n` : ''}
+${hasDb ? `3. Initialize the database:\n\`\`\`bash\nnpm run db:setup\n\`\`\`\n` : ''}
 ## 6. Available Commands
 Only scripts defined in \`package.json\`:
 ${scriptDocs}
@@ -815,25 +785,17 @@ ${manifest.scripts.start ? '\n# Start production server\nnpm start' : ''}
 \`\`\`
 
 ## 8. Additional Documentation
-- [Installation & VS Code Setup](docs/INSTALLATION.md)
+- [Installation Guide](docs/INSTALLATION.md)
 - [Development Guide](docs/DEVELOPMENT.md)
 - [Deployment Guide (Vercel, Netlify, Render, Railway)](docs/DEPLOYMENT.md)
 - [API Documentation](docs/API_DOCUMENTATION.md)
 `;
 
-  const installation = `# Installation & Visual Studio Code Setup Guide
+  const installation = `# Installation Guide
 
-Follow these steps to run **${brand}** independently on your machine in Visual Studio Code.
+Follow these steps to run **${brand}** locally in any editor or terminal.
 
-## Step 1 — Extract & Open in VS Code
-1. Unzip \`${slug}-buildex.zip\` to a clean working directory (for example \`~/Projects/${slug}\`).
-2. Launch **Visual Studio Code**.
-3. Click **File → Open Folder...** and select \`${slug}\`.
-4. When prompted, install the recommended extensions defined in \`.vscode/extensions.json\`.
-
-## Step 2 — Install Dependencies
-Open the integrated terminal in VS Code (**Terminal → New Terminal** or press \`Ctrl + \`\`) and run:
-
+## Step 1 — Install Dependencies
 \`\`\`bash
 npm install
 \`\`\`
@@ -851,16 +813,16 @@ pip install -r backend/requirements.txt
 `
     : ''
 }
-## Step 3 — Configure Environment Variables
+## Step 2 — Configure Environment Variables
 Copy the safe template and customize values locally:
 
 \`\`\`bash
 cp .env.example .env
 \`\`\`
 
-Edit \`.env\` in VS Code and supply your own local configuration values (never commit \`.env\`).
+Edit \`.env\` and supply your own local configuration values (never commit \`.env\`).
 
-## Step 4 — Database Setup
+## Step 3 — Database Setup
 ${
   hasDb
     ? `Run the included setup helper:
@@ -874,11 +836,11 @@ npm run db:setup
     : 'No external database configuration is required for this project configuration.'
 }
 
-## Step 5 — Run Locally
+## Step 4 — Run Locally
 \`\`\`bash
 npm run dev
 \`\`\`
-${hasPythonBackend ? '\nIn a second VS Code terminal tab, run the FastAPI backend:\n```bash\nnpm run dev:backend\n```\n' : ''}
+${hasPythonBackend ? '\nIn a second terminal tab, run the FastAPI backend:\n```bash\nnpm run dev:backend\n```\n' : ''}
 `;
 
   const development = `# Development Guide — ${brand}

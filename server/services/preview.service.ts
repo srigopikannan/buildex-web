@@ -57,7 +57,7 @@ export class PreviewService {
   <div class="max-w-4xl mx-auto bx-card p-8 space-y-4">
     <span class="px-3 py-1 rounded-full text-xs font-bold" style="background:var(--color-secondary);color:var(--color-accent);">Standalone Component Workspace (${svelteOrAngular.path})</span>
     <h1 class="text-3xl font-bold">${brandMatch?.[1] || safeName}</h1>
-    <p class="text-sm">${purposeMatch?.[1] || 'Download Complete Project ZIP and run npm install && npm run dev to launch native framework compiler.'}</p>
+    <p class="text-sm">${purposeMatch?.[1] || 'Review the interactive design preview, copy the AI prompt, or download the reusable Design System ZIP.'}</p>
   </div>
   <script>try{window.parent.postMessage({type:'buildex_preview_ready',projectId:${JSON.stringify(projectId)},fileCount:${files.length}},'*')}catch(e){}</script>
 </body>

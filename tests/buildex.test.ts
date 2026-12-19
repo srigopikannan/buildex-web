@@ -47,7 +47,8 @@ async function runBuildexTests() {
     for (const [method, pathUrl] of [
       ['GET', '/projects'],
       ['POST', '/creator/understand'],
-      ['GET', '/studio/export/zip/nonexistent'],
+      ['GET', '/studio/design-system/zip/nonexistent'],
+      ['GET', '/studio/design-system/manifest/nonexistent'],
       ['GET', '/auth/settings'],
       ['GET', '/auth/connected-accounts']
     ]) {
@@ -329,65 +330,87 @@ async function runBuildexTests() {
     assert.strictEqual(zData.report.status, 'completed');
   });
 
-  await test('Export Validation, Standalone ZIP Contents, Forced Warning Override & Account Cleanup', async () => {
-    const manRes = await fetch(`${API_BASE}/studio/export/manifest/${ecomProjectId}`, {
+  await test('AI Prompt Generation & Design System-Only ZIP Export (Full Project Export & VS Code Removed)', async () => {
+    // Old full-source ZIP export & GitHub push routes must be removed (404)
+    const oldZip = await fetch(`${API_BASE}/studio/export/zip/${ecomProjectId}`, {
+      headers: { Authorization: `Bearer ${userAToken}` }
+    });
+    assert.strictEqual(oldZip.status, 404, 'Old full website ZIP export endpoint must be removed');
+    const oldPush = await fetch(`${API_BASE}/studio/export/github-push/${ecomProjectId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userAToken}` },
+      body: '{}'
+    });
+    assert.strictEqual(oldPush.status, 404, 'Old full project GitHub push endpoint must be removed');
+
+    // Prompt generation + regeneration
+    const pr1 = await fetch(`${API_BASE}/studio/design-system/prompt/${ecomProjectId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userAToken}` },
+      body: JSON.stringify({ variant: 0 })
+    });
+    assert.strictEqual(pr1.status, 200);
+    const pr1Data = (await pr1.json()) as any;
+    assert.ok(pr1Data.prompt.includes('Solstice Ceramics'));
+    assert.ok(pr1Data.prompt.includes('Playfair Display'));
+    assert.ok(pr1Data.prompt.includes('#B78A68'));
+
+    const pr2 = await fetch(`${API_BASE}/studio/design-system/prompt/${ecomProjectId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userAToken}` },
+      body: JSON.stringify({ variant: 1 })
+    });
+    const pr2Data = (await pr2.json()) as any;
+    assert.notStrictEqual(pr1Data.prompt, pr2Data.prompt, 'Regenerated prompt variant must update phrasing');
+
+    // Manifest check
+    const manRes = await fetch(`${API_BASE}/studio/design-system/manifest/${ecomProjectId}`, {
       headers: { Authorization: `Bearer ${userAToken}` }
     });
     assert.strictEqual(manRes.status, 200);
     const manData = (await manRes.json()) as any;
-    assert.strictEqual(manData.validation.ready, true, JSON.stringify(manData.validation.checks));
-    assert.strictEqual(manData.validation.score, 100, JSON.stringify(manData.validation.checks));
-    assert.ok(manData.documentation['README.md']?.includes('npm run dev'));
-    assert.ok(manData.documentation['docs/INSTALLATION.md']?.includes('Visual Studio Code'));
-    assert.ok(manData.documentation['docs/DEPLOYMENT.md']?.includes('Vercel'));
+    assert.strictEqual(manData.fileCount, 12, 'Design System manifest must contain exactly 12 files');
 
-    const zipRes = await fetch(`${API_BASE}/studio/export/zip/${ecomProjectId}`, {
+    // Download & inspect ZIP contents (strictly design-system files ONLY!)
+    const zipRes = await fetch(`${API_BASE}/studio/design-system/zip/${ecomProjectId}`, {
       headers: { Authorization: `Bearer ${userAToken}` }
     });
     assert.strictEqual(zipRes.status, 200);
+    assert.strictEqual(zipRes.headers.get('x-export-scope'), 'design-system-only');
     const buf = await zipRes.arrayBuffer();
-    assert.ok(buf.byteLength > 2000);
+    assert.ok(buf.byteLength > 1000);
 
     const parsedZip = await JSZip.loadAsync(buf);
-    const zipEntries = Object.keys(parsedZip.files);
-    assert.ok(zipEntries.some(e => e.endsWith('/package.json')), 'ZIP must include package.json');
-    assert.ok(zipEntries.some(e => e.endsWith('/vite.config.ts')), 'ZIP must include vite.config.ts');
-    assert.ok(zipEntries.some(e => e.endsWith('/.env.example')), 'ZIP must include .env.example');
-    assert.ok(zipEntries.some(e => e.endsWith('/.gitignore')), 'ZIP must include .gitignore');
-    assert.ok(zipEntries.some(e => e.endsWith('/README.md')), 'ZIP must include README.md');
-    assert.ok(zipEntries.some(e => e.endsWith('/docs/INSTALLATION.md')), 'ZIP must include docs/INSTALLATION.md');
-    assert.ok(zipEntries.some(e => e.endsWith('/docs/DEPLOYMENT.md')), 'ZIP must include docs/DEPLOYMENT.md');
-    assert.ok(zipEntries.some(e => e.endsWith('/database/migrations/001_initial_tables.sql')), 'ZIP must include DB migrations');
-    assert.ok(zipEntries.some(e => e.endsWith('/public/sitemap.xml')), 'ZIP must include SEO sitemap.xml');
-    assert.ok(zipEntries.some(e => e.endsWith('/public/robots.txt')), 'ZIP must include SEO robots.txt');
-    assert.ok(!zipEntries.some(e => /(^|\/)\.env$/.test(e)), 'ZIP must NEVER include .env');
+    const zipFiles = Object.entries(parsedZip.files)
+      .filter(([, entry]) => !entry.dir)
+      .map(([name]) => name.split('/').slice(1).join('/'))
+      .sort();
 
-    const indexEntry = zipEntries.find(e => e.endsWith('/index.html'));
-    assert.ok(indexEntry);
-    const indexHtml = await parsedZip.files[indexEntry!].async('string');
-    assert.ok(indexHtml.includes('meta name="description"'), 'Exported index.html must include meta description');
-    assert.ok(indexHtml.includes('application/ld+json'), 'Exported index.html must include JSON-LD structured data');
+    const expectedFiles = [
+      'README.md',
+      'animations.json',
+      'borders.json',
+      'colors.json',
+      'components.json',
+      'design-system.css',
+      'design-tokens.json',
+      'layout-config.json',
+      'responsive-config.json',
+      'shadows.json',
+      'spacing.json',
+      'typography.json'
+    ];
+    assert.deepStrictEqual(zipFiles, expectedFiles, `ZIP must contain ONLY the 12 design-system files, got ${JSON.stringify(zipFiles)}`);
+    assert.ok(!zipFiles.some((f) => /package\.json|\.tsx|\.jsx|\.py|\.env|\.vscode/i.test(f)), 'Must NEVER include app source code or VS Code files');
 
-    const tokensEntry = zipEntries.find(e => e.endsWith('/src/styles/tokens.css'));
-    assert.ok(tokensEntry);
-    const tokensText = await parsedZip.files[tokensEntry!].async('string');
-    assert.ok(tokensText.includes('Playfair Display'), 'Exported tokens must reflect custom typography');
-    assert.ok(tokensText.includes('#B78A68'), 'Exported tokens must reflect custom colour');
-
-    // Verify broken file blocks export unless ?force=true is supplied
-    await fetch(`${API_BASE}/projects/${ecomProjectId}/files`, {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userAToken}` },
-      body: JSON.stringify({ path: 'src/Broken.tsx', content: 'export const broken = ( ;;;', language: 'typescript' })
-    });
-    const blockedRes = await fetch(`${API_BASE}/studio/export/zip/${ecomProjectId}`, {
-      headers: { Authorization: `Bearer ${userAToken}` }
-    });
-    assert.strictEqual(blockedRes.status, 409);
-    const forcedRes = await fetch(`${API_BASE}/studio/export/zip/${ecomProjectId}?force=true`, {
-      headers: { Authorization: `Bearer ${userAToken}` }
-    });
-    assert.strictEqual(forcedRes.status, 200);
+    const rootFolder = Object.keys(parsedZip.files).find((k) => k.endsWith('/'))!;
+    const cssText = await parsedZip.files[`${rootFolder}design-system.css`].async('string');
+    assert.ok(cssText.includes('Playfair Display'), 'Exported design-system.css must preserve custom typography');
+    assert.ok(cssText.includes('#B78A68'), 'Exported design-system.css must preserve custom accent colour');
+    const colorsJson = JSON.parse(await parsedZip.files[`${rootFolder}colors.json`].async('string'));
+    assert.strictEqual(colorsJson.semantic.accent, '#B78A68');
+    const readmeText = await parsedZip.files[`${rootFolder}README.md`].async('string');
+    assert.ok(!/VS Code|Visual Studio Code/i.test(readmeText), 'Design System README must not reference VS Code');
 
     const dupRes = await fetch(`${API_BASE}/projects/${ecomProjectId}/duplicate`, {
       method: 'POST',

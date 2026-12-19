@@ -12,6 +12,8 @@ import { getRecommendedCustomization, normalizeCustomization } from '../src/styl
 import { RequirementValidatorService } from '../server/services/requirement-validator.service';
 import { requestJson } from '../src/services/api';
 import { DEMO_CATEGORIES, DEMO_WEBSITES } from '../src/data/demoWebsites';
+import { generateBuildexAiPrompt } from '../shared/prompt-generator';
+import { buildDesignSystemFiles } from '../shared/design-system-export';
 import type { ProjectSpecification } from '../src/types/buildex';
 
 const SAMPLE_LMS_SPEC: ProjectSpecification = {
@@ -193,5 +195,51 @@ describe('BUILDEX 15 Visual Design Systems & Single-Source-of-Truth Runtime', ()
       const rootMatch = matchSiteRoute('/', runtime.routes, runtime.dynamicRoutes || [], runtime.siteMeta.homepageSlug || '/');
       expect(rootMatch.is404).toBe(false);
     }
+  });
+
+  it('generates personalized AI prompt and strictly 12 reusable design-system-only files', () => {
+    const sampleDemo = DEMO_WEBSITES[3]; // Pulsetrack Cloud (Bento Grid)
+    const config = {
+      sourceType: 'description' as const,
+      rawDescription: 'Build Pulsetrack Cloud SaaS telemetry platform.',
+      specification: sampleDemo.spec,
+      customization: sampleDemo.customization
+    };
+
+    const promptV1 = generateBuildexAiPrompt(config, { variant: 0 });
+    const promptV2 = generateBuildexAiPrompt(config, { variant: 1 });
+    expect(promptV1).toContain('Pulsetrack Cloud');
+    expect(promptV1).toContain('Bento Grid');
+    expect(promptV1).toContain(sampleDemo.customization.typography.headingFont);
+    expect(promptV1).toContain(sampleDemo.customization.colours.primary);
+    expect(promptV1).toContain('Responsive Design Requirements');
+    expect(promptV1).toContain('Accessibility');
+    expect(promptV2).not.toBe(promptV1);
+
+    const files = buildDesignSystemFiles(config);
+    const names = Object.keys(files);
+    expect(names).toEqual([
+      'design-tokens.json',
+      'colors.json',
+      'typography.json',
+      'spacing.json',
+      'shadows.json',
+      'borders.json',
+      'animations.json',
+      'components.json',
+      'layout-config.json',
+      'responsive-config.json',
+      'design-system.css',
+      'README.md'
+    ]);
+    for (const [fn, content] of Object.entries(files)) {
+      if (fn.endsWith('.json')) {
+        expect(() => JSON.parse(content)).not.toThrow();
+      }
+      expect(content.length).toBeGreaterThan(50);
+    }
+    expect(files['design-system.css']).toContain('Bento Grid');
+    expect(files['colors.json']).toContain(sampleDemo.customization.colours.primary);
+    expect(files['README.md']).not.toMatch(/VS Code|Visual Studio Code/i);
   });
 });

@@ -35,10 +35,10 @@ export const StepReview: React.FC<StepReviewProps> = ({ config, loading, onEdit,
     <div className="max-w-5xl mx-auto w-full space-y-6">
       <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
         <div>
-          <Badge tone="lavender" className="mb-1.5">Final Confirmation</Badge>
-          <h2 className="font-display text-3xl font-bold text-[#182238]">Review Your Website</h2>
+          <Badge tone="lavender" className="mb-1.5">Step 11 · Final Review</Badge>
+          <h2 className="font-display text-3xl font-bold text-[#182238]">Review Your Website Design</h2>
           <p className="text-xs sm:text-sm text-[#657087] mt-0.5">
-            Verify every page, feature, role, design setting, and technology choice before generating your standalone application.
+            Verify every page, feature, role, typography, colour, design system, UX, and motion selection before generating your preview, AI prompt, and Design System ZIP.
           </p>
         </div>
 
@@ -54,7 +54,7 @@ export const StepReview: React.FC<StepReviewProps> = ({ config, loading, onEdit,
             disabled={compatIssues.some(i => i.severity === 'error')}
             leftIcon={<Rocket className="w-4 h-4 text-[#A8C5F5]" />}
           >
-            Generate My Website
+            Generate Website Design
           </Button>
         </div>
       </div>

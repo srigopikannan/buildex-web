@@ -63,7 +63,7 @@ const FONT_GROUPS: Array<'Sans-serif' | 'Serif' | 'Display' | 'Monospace'> = ['S
 export const StepCustomize: React.FC<StepCustomizeProps> = ({
   spec,
   customization: rawCustomization,
-  initialTab = 'typography',
+  initialTab = 'pages',
   canUndo,
   canRedo,
   saveStatus,
@@ -120,15 +120,15 @@ export const StepCustomize: React.FC<StepCustomizeProps> = ({
   }, [customization.colours]);
 
   const categories: Array<{ id: CategoryTabId; label: string; icon: any }> = [
-    { id: 'typography', label: '1. Typography', icon: Type },
-    { id: 'colours', label: '2. Colours', icon: Palette },
-    { id: 'ui', label: '3. UI Design', icon: Layout },
-    { id: 'ux', label: '4. UI Interactions', icon: MousePointerClick },
-    { id: 'animations', label: '5. Animations', icon: Sparkles },
-    { id: 'stack', label: '6. Technology Stack', icon: Cpu },
-    { id: 'pages', label: '7. Website Pages', icon: FileStack },
-    { id: 'features', label: '8. Website Features', icon: CheckSquare },
-    { id: 'seo', label: '9. SEO & Meta', icon: Search }
+    { id: 'pages', label: '3. Website Pages', icon: FileStack },
+    { id: 'features', label: '4. Website Features', icon: CheckSquare },
+    { id: 'typography', label: '5. Typography', icon: Type },
+    { id: 'colours', label: '6. Colours', icon: Palette },
+    { id: 'ui', label: '7. UI Design System', icon: Layout },
+    { id: 'ux', label: '8. UX Interactions', icon: MousePointerClick },
+    { id: 'animations', label: '9. Animations & Motion', icon: Sparkles },
+    { id: 'stack', label: '10. Technology Stack', icon: Cpu },
+    { id: 'seo', label: 'SEO & Meta', icon: Search }
   ];
 
   const applyAiRecommendedForTab = () => {
