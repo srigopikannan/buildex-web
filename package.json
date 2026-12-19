@@ -3,6 +3,9 @@
   "version": "1.0.0",
   "description": "BUILDEX — Imagine It. Build It. Launch It. AI-Powered Website & Application Creation Studio.",
   "type": "module",
+  "engines": {
+    "node": "22.x"
+  },
   "scripts": {
     "dev": "vite",
     "build": "vite build",

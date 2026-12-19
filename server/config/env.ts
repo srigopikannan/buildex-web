@@ -2,12 +2,23 @@ import dotenv from 'dotenv';
 
 dotenv.config();
 
+const isVercel = Boolean(process.env.VERCEL);
+const vercelUrl = process.env.VERCEL_PROJECT_PRODUCTION_URL
+  ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+  : process.env.VERCEL_URL
+  ? `https://${process.env.VERCEL_URL}`
+  : 'https://buildex-web.vercel.app';
+
+const port = Number(process.env.PORT || 4100);
+const defaultOrigin = isVercel ? vercelUrl : 'http://localhost:5175';
+const defaultServerUrl = isVercel ? vercelUrl : `http://localhost:${port}`;
+
 export const ENV = {
-  PORT: Number(process.env.PORT || 4100),
+  PORT: port,
   NODE_ENV: process.env.NODE_ENV || 'development',
-  APP_ORIGIN: (process.env.APP_ORIGIN || 'http://localhost:5175').replace(/\/+$/, ''),
-  SERVER_PUBLIC_URL: (process.env.SERVER_PUBLIC_URL || `http://localhost:${Number(process.env.PORT || 4100)}`).replace(/\/+$/, ''),
-  IS_PROD: process.env.NODE_ENV === 'production',
+  APP_ORIGIN: (process.env.APP_ORIGIN || defaultOrigin).replace(/\/+$/, ''),
+  SERVER_PUBLIC_URL: (process.env.SERVER_PUBLIC_URL || defaultServerUrl).replace(/\/+$/, ''),
+  IS_PROD: process.env.NODE_ENV === 'production' || isVercel,
   OAUTH: {
     google: Boolean(process.env.GOOGLE_CLIENT_ID && process.env.GOOGLE_CLIENT_SECRET),
     facebook: Boolean(process.env.FACEBOOK_APP_ID && process.env.FACEBOOK_APP_SECRET),
@@ -23,10 +34,12 @@ export const ENV = {
   },
   GOOGLE: {
     clientId: process.env.GOOGLE_CLIENT_ID || '',
-    clientSecret: process.env.GOOGLE_CLIENT_SECRET || ''
+    clientSecret: process.env.GOOGLE_CLIENT_SECRET || '',
+    redirectUri: (process.env.GOOGLE_REDIRECT_URI || '').trim()
   },
   GITHUB: {
     clientId: process.env.GITHUB_CLIENT_ID || '',
-    clientSecret: process.env.GITHUB_CLIENT_SECRET || ''
+    clientSecret: process.env.GITHUB_CLIENT_SECRET || '',
+    redirectUri: (process.env.GITHUB_REDIRECT_URI || '').trim()
   }
 };

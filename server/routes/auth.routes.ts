@@ -32,6 +32,12 @@ function setSessionCookie(res: Response, rawToken: string) {
 }
 
 function getOAuthCallbackUrl(provider: 'google' | 'github'): string {
+  if (provider === 'google' && ENV.GOOGLE.redirectUri) {
+    return ENV.GOOGLE.redirectUri;
+  }
+  if (provider === 'github' && ENV.GITHUB.redirectUri) {
+    return ENV.GITHUB.redirectUri;
+  }
   return `${ENV.SERVER_PUBLIC_URL}/api/auth/oauth/${provider}/callback`;
 }
 
