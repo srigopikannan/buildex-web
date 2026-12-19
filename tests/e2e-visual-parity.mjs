@@ -61,7 +61,9 @@ try {
   await page.waitForSelector('text=Turn Your Ideas Into Real Websites', { timeout: 10000 });
   userToken = await page.evaluate(() => localStorage.getItem('buildex_token') || '');
   assert.ok(userToken.length > 10, 'Logged-in token must be stored after signup.');
-  console.log('[1] Signed up isolated test user on BUILDEX.');
+  const sidebarText = await page.locator('aside').first().textContent().catch(() => '');
+  assert.ok(!sidebarText?.includes('Development Studio'), 'Development Studio must be completely removed from sidebar navigation');
+  console.log('[1] Signed up isolated test user on BUILDEX (confirmed Development Studio removed).');
 
   // 2. Creator Workflow -> Sprout LMS Multi-Page & Customization Studio
   await page.goto(`${FRONTEND}/creator`, { waitUntil: 'domcontentloaded' });
@@ -119,22 +121,23 @@ try {
   const darkBg = await previewFrame().locator('#bx-site-root').evaluate((el) => getComputedStyle(el).backgroundColor);
   assert.ok(darkBg.includes('11, 15, 25') || darkBg.includes('11,15,25'), `Dark Design must switch background to dark obsidian, got ${darkBg}`);
 
-  // Set target style Glassmorphism + Education emerald colour for Generation & Parity Test
+  // Set target style Glassmorphism + Education emerald colour + SEO meta customization for Generation & Parity Test
   await page.click('button[data-design-style="glassmorphism"]');
   await page.click('button:has-text("2. Colours")');
   await page.click('button:has-text("Education")');
+  await page.click('button:has-text("9. SEO & Meta")');
+  await page.fill('#bx-seo-title', 'Sprout LMS — Academic Excellence Platform');
+  await page.fill('#bx-seo-keywords', 'Sprout LMS, Courses, Assignments, Gradebook, Attendance');
   await page.waitForTimeout(250);
   await page.click('button:has-text("3. UI Design")');
   await page.screenshot({ path: path.join(SCREENSHOT_DIR, '01_creator_styles.png') });
-  console.log('[3] Real-Time differentiation across Brutalist, Bento Grid, Editorial, Dark Design & Glassmorphism verified.');
+  console.log('[3] Real-Time differentiation across Brutalist, Bento Grid, Editorial, Dark Design, Glassmorphism & SEO verified.');
 
-  // Proceed to Review -> Generate -> Open Studio
+  // Proceed to Review -> Generate (directly into integrated Creator Preview & Testing!)
   await page.click('button:has-text("Review Configuration")');
   await page.waitForSelector('button:has-text("Generate My Website")', { timeout: 10000 });
   await page.click('button:has-text("Generate My Website")');
-  await page.waitForSelector('button:has-text("Open in Development Studio")', { timeout: 35000 });
-  await page.click('button:has-text("Open in Development Studio")');
-  await page.waitForSelector('button:has-text("Test Website")', { timeout: 15000 });
+  await page.waitForSelector('button:has-text("Test Website")', { timeout: 40000 });
 
   // Capture projectId from backend project list
   const projsRes = await fetch(`${BACKEND}/projects`, { headers: { Authorization: `Bearer ${userToken}` } });
@@ -142,7 +145,7 @@ try {
   projectId = projsJson.projects[0]?.id;
   assert.ok(projectId, 'Generated project must exist under test user');
 
-  // Wait for Development Studio preview iframe ready
+  // Wait for Integrated Website Creator Live Preview iframe ready
   await page.waitForSelector('iframe[title="Live Application Preview"]', { timeout: 10000 });
   const studioFrame = page.frameLocator('iframe[title="Live Application Preview"]');
   try {
@@ -150,7 +153,7 @@ try {
   } catch (err) {
     const errText = await studioFrame.locator('#buildex-preview-error').textContent().catch(() => '');
     const bodySnippet = await studioFrame.locator('body').innerHTML().catch(() => '');
-    console.error('[Studio Preview Error Debug]', { errText, bodySnippet: bodySnippet.slice(0, 500) });
+    console.error('[Creator Live Preview Error Debug]', { errText, bodySnippet: bodySnippet.slice(0, 500) });
     throw err;
   }
 
@@ -168,12 +171,10 @@ try {
       btnRadius: btnCs?.borderRadius || ''
     };
   });
-  console.log('[4] Studio Live Preview metrics:', studioParityMetrics);
+  console.log('[4] Creator Live Preview metrics:', studioParityMetrics);
 
-  // Test Page Explorer + Interactive Workflow Testing Studio inside UI!
-  await page.click('button:has-text("Pages")');
-  await page.waitForSelector('text=Page Explorer', { timeout: 5000 });
-  await page.click('button:has-text("Open Preview")');
+  // Test Page Explorer + Interactive Workflow Testing Studio inside Website Creator!
+  await page.waitForSelector('text=Page Explorer:', { timeout: 5000 });
   await page.click('button:has-text("Test Website")');
   await page.waitForSelector('button:has-text("Run Complete Website Test")', { timeout: 5000 });
   await page.click('button:has-text("Run Complete Website Test")');
@@ -186,9 +187,12 @@ try {
 
   const testCounts = await page.evaluate(() => {
     const txt = document.body.innerText;
-    const mFailed = txt.match(/Failed\s+(\d+)/i);
-    const mPassed = txt.match(/Passed\s+(\d+)/i);
-    return { passed: Number(mPassed?.[1] || 0), failed: Number(mFailed?.[1] || -1), sampleText: txt.slice(0, 800) };
+    const strip = txt.match(/Total Tests\s+\d+\s+Passed\s+(\d+)\s+Failed\s+(\d+)/i);
+    return {
+      passed: Number(strip?.[1] || 0),
+      failed: Number(strip?.[2] || -1),
+      sampleText: txt.slice(Math.max(0, txt.indexOf('Total Tests') - 40), txt.indexOf('Total Tests') + 400)
+    };
   });
   console.log('[5] Studio Workflow Testing Suite executed live:', { passed: testCounts.passed, failed: testCounts.failed });
   assert.ok(testCounts.passed >= 8, `Expected >= 8 workflow tests passed, got ${JSON.stringify(testCounts)}`);
@@ -261,6 +265,25 @@ try {
 
   await standalonePage.goto(`http://localhost:${STANDALONE_PORT}/`, { waitUntil: 'domcontentloaded' });
   await standalonePage.locator('#bx-site-root h1').waitFor({ timeout: 20000 });
+  const seoMetaCheck = await standalonePage.evaluate(() => ({
+    title: document.title,
+    desc: document.querySelector('meta[name="description"]')?.getAttribute('content') || '',
+    jsonLd: document.querySelector('script[type="application/ld+json"]')?.textContent || '',
+    scrollBar: Boolean(document.querySelector('.bx-scroll-progress')),
+    pageTransition: Boolean(document.querySelector('.bx-page-transition')),
+    semanticLandmarks:
+      Boolean(document.querySelector('header')) &&
+      Boolean(document.querySelector('main')) &&
+      Boolean(document.querySelector('footer'))
+  }));
+  assert.ok(seoMetaCheck.title.includes('Sprout LMS'), `Expected custom SEO title, got ${seoMetaCheck.title}`);
+  assert.ok(seoMetaCheck.desc.length > 10, 'Meta description must be populated dynamically');
+  assert.ok(seoMetaCheck.jsonLd.includes('schema.org'), 'JSON-LD structured data must exist');
+  assert.strictEqual(seoMetaCheck.scrollBar, true, 'Scroll progress indicator must be active');
+  assert.strictEqual(seoMetaCheck.pageTransition, true, 'Page transition wrapper must be active');
+  assert.strictEqual(seoMetaCheck.semanticLandmarks, true, 'Semantic HTML5 header/main/footer landmarks must exist');
+  assert.ok(fs.existsSync(path.join(projectDir, 'public', 'sitemap.xml')), 'public/sitemap.xml must exist in exported VS Code directory');
+  assert.ok(fs.existsSync(path.join(projectDir, 'public', 'robots.txt')), 'public/robots.txt must exist in exported VS Code directory');
   await standalonePage.waitForTimeout(500);
   await standalonePage.screenshot({ path: path.join(SCREENSHOT_DIR, '04_vscode_export_desktop.png') });
 

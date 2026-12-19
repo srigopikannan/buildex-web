@@ -70,11 +70,32 @@ export interface SiteMetaConfig {
   };
   animations?: {
     intensity?: string;
+    pageTransitions?: boolean;
+    fadeEffects?: boolean;
+    slideEffects?: boolean;
+    scrollReveals?: boolean;
+    hoverAnimations?: boolean;
+    buttonInteractions?: boolean;
+    cardAnimations?: boolean;
+    scaleIn?: boolean;
+    staggered?: boolean;
     threeDEffects?: boolean;
     gradientAnimation?: boolean;
     floatingElements?: boolean;
     backgroundMotion?: boolean;
+    motionGraphics?: boolean;
+    particleEffects?: boolean;
     parallax?: boolean;
+    direction?: string;
+  };
+  seo?: {
+    siteTitle?: string;
+    metaDescription?: string;
+    keywords?: string[];
+    canonicalUrl?: string;
+    socialImageUrl?: string;
+    allowIndexing?: boolean;
+    structuredDataType?: string;
   };
 }
 

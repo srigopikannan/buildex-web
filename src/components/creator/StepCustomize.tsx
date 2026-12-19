@@ -18,7 +18,8 @@ import {
   Redo2,
   Save,
   Eye,
-  Sliders
+  Sliders,
+  Search
 } from 'lucide-react';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
@@ -40,7 +41,7 @@ import {
 } from '../../styles/tokens';
 import type { BuildexCustomization, ProjectSpecification } from '../../types/buildex';
 
-export type CategoryTabId = 'typography' | 'colours' | 'ui' | 'ux' | 'animations' | 'stack' | 'pages' | 'features';
+export type CategoryTabId = 'typography' | 'colours' | 'ui' | 'ux' | 'animations' | 'stack' | 'pages' | 'features' | 'seo';
 
 interface StepCustomizeProps {
   spec: ProjectSpecification;
@@ -126,7 +127,8 @@ export const StepCustomize: React.FC<StepCustomizeProps> = ({
     { id: 'animations', label: '5. Animations', icon: Sparkles },
     { id: 'stack', label: '6. Technology Stack', icon: Cpu },
     { id: 'pages', label: '7. Website Pages', icon: FileStack },
-    { id: 'features', label: '8. Website Features', icon: CheckSquare }
+    { id: 'features', label: '8. Website Features', icon: CheckSquare },
+    { id: 'seo', label: '9. SEO & Meta', icon: Search }
   ];
 
   const applyAiRecommendedForTab = () => {
@@ -138,7 +140,8 @@ export const StepCustomize: React.FC<StepCustomizeProps> = ({
       animations: 'animations',
       stack: 'techStack',
       pages: 'pages',
-      features: 'features'
+      features: 'features',
+      seo: 'seo'
     };
     const k = keyMap[activeTab];
     if (k === 'pages') {
@@ -1077,6 +1080,145 @@ export const StepCustomize: React.FC<StepCustomizeProps> = ({
               onChange={(nextFeatures) => onChange({ ...customization, features: nextFeatures })}
             />
           )}
+
+          {/* 9. SEO & TECHNICAL METADATA */}
+          {activeTab === 'seo' && (() => {
+            const seo = customization.seo || recommended.seo!;
+            const updateSeo = (patch: Partial<typeof seo>) =>
+              onChange({ ...customization, seo: { ...seo, ...patch } });
+            return (
+              <div className="space-y-4">
+                <div className="p-4 rounded-2xl bg-[#F8F7F4] border border-[#E8E7ED] space-y-1.5">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-[#657087]">Search Result Snippet Preview</div>
+                  <div className="text-sm font-bold text-[#1A0DAB] truncate">{seo.siteTitle || spec.websiteName}</div>
+                  <div className="text-[11px] text-[#006621] truncate">{seo.canonicalUrl || 'https://example.com'}</div>
+                  <p className="text-xs text-[#545454] line-clamp-2">{seo.metaDescription || spec.purpose}</p>
+                </div>
+
+                <div className="space-y-3">
+                  <div>
+                    <div className="flex justify-between text-[11px] font-semibold text-[#182238] mb-1">
+                      <label htmlFor="bx-seo-title">Website Title (&lt;title&gt;)</label>
+                      <span className="text-[#657087]">{(seo.siteTitle || '').length} chars</span>
+                    </div>
+                    <input
+                      id="bx-seo-title"
+                      type="text"
+                      value={seo.siteTitle}
+                      onChange={(e) => updateSeo({ siteTitle: e.target.value })}
+                      placeholder={spec.websiteName}
+                      className="w-full bg-[#F8F7F4] border border-[#E8E7ED] rounded-xl px-3 py-2 text-xs text-[#182238]"
+                    />
+                  </div>
+
+                  <div>
+                    <div className="flex justify-between text-[11px] font-semibold text-[#182238] mb-1">
+                      <label htmlFor="bx-seo-desc">Meta Description</label>
+                      <span className={(seo.metaDescription || '').length > 165 ? 'text-[#D89A42]' : 'text-[#657087]'}>
+                        {(seo.metaDescription || '').length} / 160 chars
+                      </span>
+                    </div>
+                    <textarea
+                      id="bx-seo-desc"
+                      rows={3}
+                      value={seo.metaDescription}
+                      onChange={(e) => updateSeo({ metaDescription: e.target.value })}
+                      placeholder="Concise summary describing this website for search engines and Open Graph shares..."
+                      className="w-full bg-[#F8F7F4] border border-[#E8E7ED] rounded-xl px-3 py-2 text-xs text-[#182238]"
+                    />
+                  </div>
+
+                  <div>
+                    <label htmlFor="bx-seo-keywords" className="block text-[11px] font-semibold text-[#182238] mb-1">
+                      Primary Keywords (comma-separated)
+                    </label>
+                    <input
+                      id="bx-seo-keywords"
+                      type="text"
+                      value={(seo.keywords || []).join(', ')}
+                      onChange={(e) =>
+                        updateSeo({
+                          keywords: e.target.value
+                            .split(',')
+                            .map((k) => k.trim())
+                            .filter(Boolean)
+                        })
+                      }
+                      placeholder="e.g. artisan coffee, specialty beans, pour over"
+                      className="w-full bg-[#F8F7F4] border border-[#E8E7ED] rounded-xl px-3 py-2 text-xs text-[#182238]"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="bx-seo-canonical" className="block text-[11px] font-semibold text-[#182238] mb-1">
+                        Canonical Base URL
+                      </label>
+                      <input
+                        id="bx-seo-canonical"
+                        type="url"
+                        value={seo.canonicalUrl}
+                        onChange={(e) => updateSeo({ canonicalUrl: e.target.value })}
+                        placeholder="https://yourdomain.com"
+                        className="w-full bg-[#F8F7F4] border border-[#E8E7ED] rounded-xl px-3 py-2 text-xs text-[#182238]"
+                      />
+                    </div>
+                    <div>
+                      <label htmlFor="bx-seo-ogimage" className="block text-[11px] font-semibold text-[#182238] mb-1">
+                        Social Sharing Image (og:image)
+                      </label>
+                      <input
+                        id="bx-seo-ogimage"
+                        type="text"
+                        value={seo.socialImageUrl}
+                        onChange={(e) => updateSeo({ socialImageUrl: e.target.value })}
+                        placeholder="/brand-mark.svg"
+                        className="w-full bg-[#F8F7F4] border border-[#E8E7ED] rounded-xl px-3 py-2 text-xs text-[#182238]"
+                      />
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                    <div>
+                      <label htmlFor="bx-seo-schema" className="block text-[11px] font-semibold text-[#182238] mb-1">
+                        JSON-LD Schema Type
+                      </label>
+                      <select
+                        id="bx-seo-schema"
+                        value={seo.structuredDataType}
+                        onChange={(e) => updateSeo({ structuredDataType: e.target.value as any })}
+                        className="w-full bg-[#F8F7F4] border border-[#E8E7ED] rounded-xl px-3 py-2 text-xs text-[#182238]"
+                      >
+                        <option value="Auto">Auto ({spec.category} Match)</option>
+                        <option value="Organization">Organization</option>
+                        <option value="WebSite">WebSite</option>
+                        <option value="Product">Product / Store</option>
+                        <option value="Course">EducationalOrganization / Course</option>
+                        <option value="Blog">Blog</option>
+                      </select>
+                    </div>
+                    <div>
+                      <span className="block text-[11px] font-semibold text-[#182238] mb-1">
+                        Search Engine Indexing
+                      </span>
+                      <button
+                        type="button"
+                        onClick={() => updateSeo({ allowIndexing: !seo.allowIndexing })}
+                        className={`w-full px-3 py-2 rounded-xl border text-xs font-semibold flex items-center justify-between ${
+                          seo.allowIndexing
+                            ? 'bg-[#EBF8F3] border-[#BEEAD8] text-[#1D7F5D]'
+                            : 'bg-[#FDF6E9] border-[#F6DFB5] text-[#8E5B13]'
+                        }`}
+                      >
+                        <span>{seo.allowIndexing ? 'Index & Follow (robots.txt Allow)' : 'Noindex (Staging Mode)'}</span>
+                        <span>{seo.allowIndexing ? 'ON' : 'OFF'}</span>
+                      </button>
+                    </div>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
         </Card>
 
         {/* Live Design System Preview (Right Sticky) */}

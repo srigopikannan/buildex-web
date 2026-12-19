@@ -222,11 +222,32 @@ export function buildSiteRuntimeData(
       },
       animations: {
         intensity: c.animations.intensity,
+        pageTransitions: c.animations.pageTransitions,
+        fadeEffects: c.animations.fadeEffects,
+        slideEffects: c.animations.slideEffects,
+        scrollReveals: c.animations.scrollReveals,
+        hoverAnimations: c.animations.hoverAnimations,
+        buttonInteractions: c.animations.buttonInteractions,
+        cardAnimations: c.animations.cardAnimations,
+        scaleIn: c.animations.scaleIn,
+        staggered: c.animations.staggered,
         threeDEffects: c.animations.threeDEffects,
         gradientAnimation: c.animations.gradientAnimation,
         floatingElements: c.animations.floatingElements,
         backgroundMotion: c.animations.backgroundMotion,
-        parallax: c.animations.parallax
+        motionGraphics: c.animations.motionGraphics,
+        particleEffects: c.animations.particleEffects,
+        parallax: c.animations.parallax,
+        direction: c.animations.direction
+      },
+      seo: {
+        siteTitle: clean(c.seo?.siteTitle || brand),
+        metaDescription: clean(c.seo?.metaDescription || purpose),
+        keywords: Array.isArray(c.seo?.keywords) ? c.seo.keywords.map(k => clean(k)).filter(Boolean) : [brand, spec.category],
+        canonicalUrl: c.seo?.canonicalUrl || '',
+        socialImageUrl: c.seo?.socialImageUrl || '/brand-mark.svg',
+        allowIndexing: c.seo?.allowIndexing !== false,
+        structuredDataType: c.seo?.structuredDataType || 'Auto'
       }
     },
     routes,

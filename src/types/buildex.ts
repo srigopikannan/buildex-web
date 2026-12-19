@@ -273,6 +273,16 @@ export interface WebsiteFeatureItem {
   recommended?: boolean;
 }
 
+export interface SeoConfig {
+  siteTitle: string;
+  metaDescription: string;
+  keywords: string[];
+  canonicalUrl: string;
+  socialImageUrl: string;
+  allowIndexing: boolean;
+  structuredDataType: 'Auto' | 'Organization' | 'WebSite' | 'Product' | 'Course' | 'Blog';
+}
+
 export interface BuildexCustomization {
   typography: TypographyConfig;
   colours: ColourSystemConfig;
@@ -282,6 +292,7 @@ export interface BuildexCustomization {
   techStack: TechStackConfig;
   pages: WebsitePageItem[];
   features?: WebsiteFeatureItem[];
+  seo?: SeoConfig;
 }
 
 export interface BuildexProjectConfig {

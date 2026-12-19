@@ -12,7 +12,8 @@ import { StepUnderstand } from '../components/creator/StepUnderstand';
 import { StepCustomize, type CategoryTabId } from '../components/creator/StepCustomize';
 import { StepReview } from '../components/creator/StepReview';
 import { StepGenerate } from '../components/creator/StepGenerate';
-import { ExportDeployModal, type ExportModalTab } from '../components/studio/ExportDeployModal';
+import { ExportDeployModal, type ExportModalTab } from '../components/workspace/ExportDeployModal';
+import { WorkflowTestingModal } from '../components/workspace/WorkflowTestingModal';
 import type { AppRoute } from '../components/layout/AppShell';
 import type { BuildexCustomization, BuildexProjectConfig, QualityCheckResult, WebsiteAnalysisReport } from '../types/buildex';
 
@@ -64,6 +65,8 @@ export const WebsiteCreatorPage: React.FC<{
   const [qualityResult, setQualityResult] = useState<QualityCheckResult | null>(null);
   const [generatedFileCount, setGeneratedFileCount] = useState(0);
   const [exportOpen, setExportOpen] = useState(false);
+  const [testingOpen, setTestingOpen] = useState(false);
+  const [requestedPreviewRoute, setRequestedPreviewRoute] = useState<string | null>(null);
   const [exportTab, setExportTab] = useState<ExportModalTab>('export');
   const [exportAutoZip, setExportAutoZip] = useState(false);
 
@@ -475,20 +478,37 @@ export const WebsiteCreatorPage: React.FC<{
 
       {stage === 'generate' && (
         <StepGenerate
+          projectId={workingProjectId}
           projectName={config?.specification.websiteName || 'Your Website'}
           progress={genProgress}
           status={genStatus}
           stages={genStages}
+          pages={config?.customization.pages || []}
+          requestedRoute={requestedPreviewRoute}
           errorMessage={genError}
           qualityResult={qualityResult}
           generatedFileCount={generatedFileCount || files.length}
-          onOpenStudio={() => onNavigate('studio')}
+          onBackToCustomize={() => setStage('customize')}
+          onOpenTesting={() => setTestingOpen(true)}
           onOpenExport={(tab, autoStartZip = false) => {
             setExportTab(tab);
             setExportAutoZip(autoStartZip);
             setExportOpen(true);
           }}
           onRetry={handleGenerate}
+        />
+      )}
+
+      {workingProjectId && activeProject && testingOpen && (
+        <WorkflowTestingModal
+          open={testingOpen}
+          onClose={() => setTestingOpen(false)}
+          project={activeProject}
+          files={files}
+          pages={(config?.customization.pages || []).filter((p) => p.enabled)}
+          previewUrl={`/api/projects/${workingProjectId}/preview`}
+          onOpenPreviewPage={(slug) => setRequestedPreviewRoute(slug)}
+          onPageStatusUpdate={() => {}}
         />
       )}
 

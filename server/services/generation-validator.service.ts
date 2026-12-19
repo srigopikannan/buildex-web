@@ -188,14 +188,21 @@ export class GenerationValidationPipeline {
         if (importStatus === 'passed') importStatus = 'recovered';
       }
     }
+    const hasSeoFiles =
+      fileSet.has('public/sitemap.xml') &&
+      fileSet.has('public/robots.txt') &&
+      (isNext || Boolean(getFile('index.html')?.content.includes('meta name="description"')));
+
     stages.push({
       stage: 4,
-      name: 'Imports, CSS Cascade & Assets',
-      status: importStatus,
+      name: 'Imports, CSS Cascade, Assets & SEO',
+      status: !hasSeoFiles && importStatus === 'passed' ? 'failed' : importStatus,
       detail:
-        unresolved.length === 0
-          ? 'All relative component imports, design stylesheets, SVG assets, and font links resolved cleanly.'
-          : `Unresolved import(s): ${unresolved.slice(0, 3).join('; ')}`
+        unresolved.length === 0 && hasSeoFiles
+          ? 'All relative imports, design stylesheets, SVG assets, font links, robots.txt, sitemap.xml, and meta tags verified.'
+          : unresolved.length > 0
+          ? `Unresolved import(s): ${unresolved.slice(0, 3).join('; ')}`
+          : 'Missing technical SEO files (sitemap.xml, robots.txt, or meta description).'
     });
 
     // STAGE 5 — Build / Syntax & Transpilation Validation

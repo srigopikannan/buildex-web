@@ -10,6 +10,7 @@ import { matchSiteRoute } from '../src/site-kit/routeMatcher';
 import { buildSiteRuntimeData } from '../shared/site-runtime';
 import { getRecommendedCustomization, normalizeCustomization } from '../src/styles/tokens';
 import { RequirementValidatorService } from '../server/services/requirement-validator.service';
+import { requestJson } from '../src/services/api';
 import type { ProjectSpecification } from '../src/types/buildex';
 
 const SAMPLE_LMS_SPEC: ProjectSpecification = {
@@ -145,5 +146,38 @@ describe('BUILDEX 15 Visual Design Systems & Single-Source-of-Truth Runtime', ()
       dupCust
     );
     expect(regDup.conflictsResolved.length).toBeGreaterThan(0);
+  });
+
+  it('reads fetch Response bodies once cleanly without throwing stream-already-read errors', async () => {
+    const origFetch = globalThis.fetch;
+    try {
+      globalThis.fetch = (async () => new Response('<html>502 Bad Gateway</html>', { status: 502 })) as any;
+      await expect(requestJson('/api/creator/understand', { method: 'POST' })).rejects.toThrow(/Unable to reach BUILDEX backend service/i);
+
+      globalThis.fetch = (async () => new Response('Upstream proxy timeout', { status: 504 })) as any;
+      await expect(requestJson('/api/creator/understand', { method: 'POST' })).rejects.toThrow(/Upstream proxy timeout/i);
+
+      globalThis.fetch = (async () => new Response(JSON.stringify({ error: 'Invalid project payload' }), { status: 400 })) as any;
+      await expect(requestJson('/api/creator/understand', { method: 'POST' })).rejects.toThrow('Invalid project payload');
+
+      globalThis.fetch = (async () => new Response(JSON.stringify({ ok: true }), { status: 200 })) as any;
+      const ok = await requestJson<{ ok: boolean }>('/api/health');
+      expect(ok.ok).toBe(true);
+    } finally {
+      globalThis.fetch = origFetch;
+    }
+  });
+
+  it('generates SEO config defaults, category-tailored animations, page transitions & floating motion CSS', () => {
+    const portfolioCust = getRecommendedCustomization('Portfolio', { ...SAMPLE_LMS_SPEC, category: 'Portfolio', websiteName: 'Aria Visual' });
+    expect(portfolioCust.seo?.siteTitle).toBe('Aria Visual');
+    expect(portfolioCust.seo?.allowIndexing).toBe(true);
+    expect(portfolioCust.animations.floatingElements).toBe(true);
+
+    const css = buildDesignSystemCss(portfolioCust);
+    expect(css).toContain('bxPageEnter');
+    expect(css).toContain('bxFloatSlow');
+    expect(css).toContain('.bx-scroll-item');
+    expect(css).toContain('prefers-reduced-motion');
   });
 });

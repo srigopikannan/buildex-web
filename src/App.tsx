@@ -7,7 +7,6 @@ import { AppShell, AppRoute } from './components/layout/AppShell';
 import { HomePage } from './pages/HomePage';
 import { MyProjectsPage } from './pages/MyProjectsPage';
 import { WebsiteCreatorPage } from './pages/WebsiteCreatorPage';
-import { DevelopmentStudioPage } from './pages/DevelopmentStudioPage';
 import { SettingsPage } from './pages/SettingsPage';
 import { AuthPages } from './pages/AuthPages';
 import { LegalPages } from './pages/LegalPages';
@@ -17,7 +16,7 @@ const PATH_TO_ROUTE: Record<string, AppRoute> = {
   '/': 'home',
   '/projects': 'projects',
   '/creator': 'creator',
-  '/studio': 'studio',
+  '/studio': 'creator',
   '/settings': 'settings',
   '/login': 'login',
   '/signup': 'signup',
@@ -32,7 +31,6 @@ const ROUTE_TO_PATH: Record<AppRoute, string> = {
   home: '/',
   projects: '/projects',
   creator: '/creator',
-  studio: '/studio',
   settings: '/settings',
   login: '/login',
   signup: '/signup',
@@ -91,7 +89,6 @@ function BuildexRouter() {
           onNavigate={navigate}
         />
       )}
-      {route === 'studio' && <DevelopmentStudioPage onNavigate={navigate} />}
       {route === 'settings' && <SettingsPage onNavigate={navigate} />}
       {(route === 'privacy-policy' || route === 'terms' || route === 'cookie-policy') && (
         <LegalPages page={route} onNavigate={navigate} />

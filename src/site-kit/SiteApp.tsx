@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { X, CheckCircle2 } from 'lucide-react';
 import { SiteNavbar } from './SiteNavbar';
+import { SiteMotionLayer } from './SiteMotionLayer';
 import { SitePageRouterView } from './SitePageRouterView';
 import { matchSiteRoute, normalizePath } from './routeMatcher';
 import type { SiteCatalogItem, SiteRuntimeData } from './types';
@@ -56,6 +57,7 @@ export function SiteApp({
   const [orderPlaced, setOrderPlaced] = useState(false);
   const [lang, setLang] = useState(siteMeta.defaultLang || 'English');
   const [toast, setToast] = useState<string | null>(null);
+  const [routeTransitioning, setRouteTransitioning] = useState(false);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -101,8 +103,15 @@ export function SiteApp({
 
   const navigateTo = (slug: string, pushHistory = true) => {
     const cleanSlug = normalizePath(slug);
+    if (cleanSlug !== activeRoute && siteMeta.animations?.pageTransitions !== false && siteMeta.animations?.intensity !== 'None') {
+      setRouteTransitioning(true);
+      setTimeout(() => setRouteTransitioning(false), 180);
+    }
     setActiveRoute(cleanSlug);
     onRouteChanged?.(cleanSlug);
+    if (typeof window !== 'undefined' && mode === 'standalone' && !isBuildexPreviewHost) {
+      window.scrollTo({ top: 0, behavior: siteMeta.animations?.intensity === 'None' ? 'auto' : 'smooth' });
+    }
     if (mode === 'standalone' && pushHistory && typeof window !== 'undefined') {
       try {
         if (isBuildexPreviewHost) {
@@ -117,6 +126,82 @@ export function SiteApp({
       }
     }
   };
+
+  // Dynamic Per-Route Technical SEO Metadata Synchronization
+  useEffect(() => {
+    if (typeof document === 'undefined' || mode === 'preview') return;
+    const seo = siteMeta.seo || {};
+    const siteTitle = seo.siteTitle || siteMeta.brand;
+    const pageTitle = routeMatch.is404
+      ? `Page Not Found — ${siteTitle}`
+      : routeMatch.isHomepage
+      ? siteTitle
+      : `${routeMatch.route?.name || 'Page'} — ${siteTitle}`;
+    const desc = routeMatch.is404
+      ? `Page not found on ${siteMeta.brand}.`
+      : routeMatch.route?.description || routeMatch.route?.purpose || seo.metaDescription || siteMeta.purpose;
+
+    document.title = pageTitle;
+
+    const upsertMeta = (attr: 'name' | 'property', key: string, value: string) => {
+      if (!value) return;
+      let tag = document.head.querySelector(`meta[${attr}="${key}"]`) as HTMLMetaElement | null;
+      if (!tag) {
+        tag = document.createElement('meta');
+        tag.setAttribute(attr, key);
+        document.head.appendChild(tag);
+      }
+      tag.setAttribute('content', value);
+    };
+
+    upsertMeta('name', 'description', desc);
+    if (Array.isArray(seo.keywords) && seo.keywords.length > 0) {
+      upsertMeta('name', 'keywords', seo.keywords.join(', '));
+    }
+    upsertMeta('name', 'robots', seo.allowIndexing === false ? 'noindex, nofollow' : 'index, follow');
+    upsertMeta('property', 'og:title', pageTitle);
+    upsertMeta('property', 'og:description', desc);
+    upsertMeta('property', 'og:type', 'website');
+
+    if (seo.canonicalUrl) {
+      const cleanBase = seo.canonicalUrl.replace(/\/+$/, '');
+      const fullCanonical = routeMatch.resolvedSlug === '/' ? `${cleanBase}/` : `${cleanBase}${routeMatch.resolvedSlug}`;
+      let link = document.head.querySelector('link[rel="canonical"]') as HTMLLinkElement | null;
+      if (!link) {
+        link = document.createElement('link');
+        link.rel = 'canonical';
+        document.head.appendChild(link);
+      }
+      link.href = fullCanonical;
+      upsertMeta('property', 'og:url', fullCanonical);
+    }
+
+    const schemaType =
+      seo.structuredDataType && seo.structuredDataType !== 'Auto'
+        ? seo.structuredDataType
+        : siteMeta.category === 'Ecommerce'
+        ? 'Store'
+        : siteMeta.category === 'Education'
+        ? 'EducationalOrganization'
+        : siteMeta.category === 'Blog'
+        ? 'Blog'
+        : 'WebSite';
+
+    let ld = document.getElementById('bx-dynamic-jsonld') as HTMLScriptElement | null;
+    if (!ld) {
+      ld = document.createElement('script');
+      ld.id = 'bx-dynamic-jsonld';
+      ld.type = 'application/ld+json';
+      document.head.appendChild(ld);
+    }
+    ld.textContent = JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': schemaType,
+      name: pageTitle,
+      description: desc,
+      url: seo.canonicalUrl || (typeof window !== 'undefined' ? window.location.origin : '')
+    });
+  }, [activeRoute, mode, routeMatch, siteMeta]);
 
   // Page Explorer & Workflow Testing bridge when embedded inside BUILDEX iframe
   useEffect(() => {
@@ -230,27 +315,15 @@ export function SiteApp({
       data-button-style={siteMeta.buttonStyle}
       data-anim-intensity={siteMeta.animations?.intensity || 'Subtle'}
     >
-      {(siteMeta.animations?.backgroundMotion ||
-        siteMeta.animations?.floatingElements ||
-        siteMeta.animations?.gradientAnimation) &&
-        siteMeta.animations?.intensity !== 'None' && (
-          <div className="fixed inset-0 pointer-events-none overflow-hidden z-0" aria-hidden="true">
-            <div
-              className="absolute -top-24 -right-24 w-80 h-80 rounded-full opacity-20 blur-3xl"
-              style={{
-                backgroundColor: 'var(--accent-color)',
-                animation: 'bxAmbientDrift 9s ease-in-out infinite'
-              }}
-            />
-            <div
-              className="absolute -bottom-24 -left-24 w-72 h-72 rounded-full opacity-15 blur-3xl"
-              style={{
-                backgroundColor: 'var(--primary-color)',
-                animation: 'bxAmbientDrift 11s ease-in-out infinite reverse'
-              }}
-            />
-          </div>
-        )}
+      <SiteMotionLayer siteMeta={siteMeta} observeKey={`${activeRoute}:${replayKey}`} />
+
+      {routeTransitioning && (
+        <div
+          aria-hidden="true"
+          className="fixed top-0 left-0 right-0 h-0.5 z-50 pointer-events-none opacity-80"
+          style={{ background: 'linear-gradient(90deg, var(--accent-color), var(--primary-color))' }}
+        />
+      )}
 
       <SiteNavbar
         siteMeta={siteMeta}
@@ -327,27 +400,29 @@ export function SiteApp({
               <span style={{ color: 'var(--heading-color)' }}>{routeMatch.route.name}</span>
             </nav>
           )}
-          <SitePageRouterView
-            siteMeta={siteMeta}
-            routes={routes}
-            features={features}
-            catalogItems={catalogItems}
-            copy={t}
-            activeRoute={routeMatch.resolvedSlug}
-            matchedRoute={routeMatch.route}
-            routeParams={routeMatch.params}
-            is404={routeMatch.is404 || normalizePath(activeRoute) === '/404'}
-            activeRole={activeRole}
-            cart={cart}
-            onNavigate={(slug) => navigateTo(slug)}
-            onAddToCart={(item) => {
-              setCart((prev) => [...prev, item]);
-              showToast(`Added "${item.title}" to bag`);
-            }}
-            onClearCart={() => setCart([])}
-            onNotify={showToast}
-            mode={mode}
-          />
+          <div key={activeRoute} className="bx-page-transition">
+            <SitePageRouterView
+              siteMeta={siteMeta}
+              routes={routes}
+              features={features}
+              catalogItems={catalogItems}
+              copy={t}
+              activeRoute={routeMatch.resolvedSlug}
+              matchedRoute={routeMatch.route}
+              routeParams={routeMatch.params}
+              is404={routeMatch.is404 || normalizePath(activeRoute) === '/404'}
+              activeRole={activeRole}
+              cart={cart}
+              onNavigate={(slug) => navigateTo(slug)}
+              onAddToCart={(item) => {
+                setCart((prev) => [...prev, item]);
+                showToast(`Added "${item.title}" to bag`);
+              }}
+              onClearCart={() => setCart([])}
+              onNotify={showToast}
+              mode={mode}
+            />
+          </div>
         </main>
       </div>
 

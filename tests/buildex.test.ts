@@ -162,7 +162,7 @@ async function runBuildexTests() {
     assert.ok(prevHtml.includes('Vue.createApp'), 'Vue preview must render Vue 3 runtime');
   });
 
-  await test('Development Studio: React Live Preview, AI Assist, File Rename & Sandbox Tests', async () => {
+  await test('Live Preview Engine, Project Files, AI Assist & Sandbox Execution', async () => {
     const prevRes = await fetch(`${API_BASE}/projects/${ecomProjectId}/preview`, {
       headers: { Authorization: `Bearer ${userAToken}` }
     });
@@ -250,7 +250,15 @@ async function runBuildexTests() {
     assert.ok(zipEntries.some(e => e.endsWith('/docs/INSTALLATION.md')), 'ZIP must include docs/INSTALLATION.md');
     assert.ok(zipEntries.some(e => e.endsWith('/docs/DEPLOYMENT.md')), 'ZIP must include docs/DEPLOYMENT.md');
     assert.ok(zipEntries.some(e => e.endsWith('/database/migrations/001_initial_tables.sql')), 'ZIP must include DB migrations');
+    assert.ok(zipEntries.some(e => e.endsWith('/public/sitemap.xml')), 'ZIP must include SEO sitemap.xml');
+    assert.ok(zipEntries.some(e => e.endsWith('/public/robots.txt')), 'ZIP must include SEO robots.txt');
     assert.ok(!zipEntries.some(e => /(^|\/)\.env$/.test(e)), 'ZIP must NEVER include .env');
+
+    const indexEntry = zipEntries.find(e => e.endsWith('/index.html'));
+    assert.ok(indexEntry);
+    const indexHtml = await parsedZip.files[indexEntry!].async('string');
+    assert.ok(indexHtml.includes('meta name="description"'), 'Exported index.html must include meta description');
+    assert.ok(indexHtml.includes('application/ld+json'), 'Exported index.html must include JSON-LD structured data');
 
     const tokensEntry = zipEntries.find(e => e.endsWith('/src/styles/tokens.css'));
     assert.ok(tokensEntry);

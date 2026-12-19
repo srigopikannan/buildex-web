@@ -4,6 +4,7 @@ import type {
   ColourSystemConfig,
   InteractionGroupsConfig,
   ProjectSpecification,
+  SeoConfig,
   TechStackConfig,
   TypographyConfig,
   UIDesignConfig,
@@ -780,7 +781,12 @@ export function getRecommendedCustomization(category: WebsiteCategory, spec?: Pr
   };
 
   const animations: AnimationSettings = {
-    intensity: category === 'Portfolio' || category === 'SaaS' ? 'Moderate' : 'Subtle',
+    intensity:
+      category === 'Portfolio' || category === 'SaaS' || category === 'Social'
+        ? 'Moderate'
+        : category === 'Ecommerce' || category === 'Blog'
+        ? 'Moderate'
+        : 'Subtle',
     pageTransitions: true,
     fadeEffects: true,
     slideEffects: true,
@@ -788,20 +794,20 @@ export function getRecommendedCustomization(category: WebsiteCategory, spec?: Pr
     hoverAnimations: true,
     buttonInteractions: true,
     cardAnimations: true,
-    parallax: category === 'Portfolio',
-    backgroundMotion: category === 'SaaS',
-    threeDEffects: false,
+    parallax: category === 'Portfolio' || category === 'Ecommerce',
+    backgroundMotion: category === 'SaaS' || category === 'Social' || category === 'Portfolio',
+    threeDEffects: category === 'Portfolio' || category === 'SaaS',
     interactiveEffects: true,
-    scaleIn: true,
+    scaleIn: category !== 'Business',
     staggered: true,
-    gradientAnimation: false,
-    particleEffects: false,
-    floatingElements: false,
-    motionGraphics: category === 'Portfolio',
-    durationMs: category === 'Portfolio' || category === 'SaaS' ? 420 : 240,
-    delayMs: 50,
-    easing: 'cubic-bezier(0.16, 1, 0.3, 1)',
-    direction: 'up'
+    gradientAnimation: category === 'SaaS' || category === 'Portfolio',
+    particleEffects: category === 'Portfolio',
+    floatingElements: category === 'Portfolio' || category === 'SaaS' || category === 'Ecommerce' || category === 'Social',
+    motionGraphics: category === 'Portfolio' || category === 'SaaS' || category === 'Ecommerce',
+    durationMs: category === 'Portfolio' || category === 'SaaS' ? 440 : category === 'Ecommerce' ? 360 : 260,
+    delayMs: 40,
+    easing: category === 'Portfolio' ? 'cubic-bezier(0.22, 1, 0.36, 1)' : 'cubic-bezier(0.16, 1, 0.3, 1)',
+    direction: category === 'Blog' || category === 'Education' ? 'up' : category === 'Ecommerce' ? 'left' : 'up'
   };
 
   const techStack: TechStackConfig = {
@@ -879,6 +885,38 @@ export function getRecommendedCustomization(category: WebsiteCategory, spec?: Pr
       : defaultPagesMap[category] || defaultPagesMap.Custom;
 
   const features = getDefaultFeaturesForSpec(spec || { category });
+  const siteTitle = spec?.websiteName || `${category} Experience`;
+  const slugHost =
+    siteTitle
+      .toLowerCase()
+      .replace(/[^a-z0-9]+/g, '-')
+      .replace(/^-|-$/g, '') || 'buildex-site';
+  const rawDesc =
+    spec?.purpose ||
+    `Responsive ${category.toLowerCase()} web application designed with clean navigation, interactive components, and semantic structure.`;
+  const metaDescription = rawDesc.length > 156 ? `${rawDesc.slice(0, 153)}...` : rawDesc;
+  const keywordPool = Array.from(
+    new Set(
+      [
+        siteTitle,
+        category,
+        ...(spec?.mainFeatures || []).slice(0, 4),
+        ...pages.filter((p) => p.enabled).slice(0, 3).map((p) => p.name)
+      ]
+        .map((k) => String(k || '').trim())
+        .filter(Boolean)
+    )
+  ).slice(0, 8);
+
+  const seo: SeoConfig = {
+    siteTitle,
+    metaDescription,
+    keywords: keywordPool,
+    canonicalUrl: `https://${slugHost}.example.com`,
+    socialImageUrl: '/brand-mark.svg',
+    allowIndexing: true,
+    structuredDataType: 'Auto'
+  };
 
   return {
     typography: baseTypography,
@@ -888,7 +926,8 @@ export function getRecommendedCustomization(category: WebsiteCategory, spec?: Pr
     animations,
     techStack,
     pages,
-    features
+    features,
+    seo
   };
 }
 
@@ -918,7 +957,12 @@ export function normalizeCustomization(raw: any, spec?: ProjectSpecification): B
     animations: { ...rec.animations, ...(c.animations || {}) },
     techStack: { ...rec.techStack, ...(c.techStack || {}) },
     pages: Array.isArray(c.pages) && c.pages.length > 0 ? c.pages : rec.pages,
-    features: Array.isArray(c.features) && c.features.length > 0 ? c.features : rec.features
+    features: Array.isArray(c.features) && c.features.length > 0 ? c.features : rec.features,
+    seo: {
+      ...rec.seo!,
+      ...(c.seo || {}),
+      keywords: Array.isArray(c.seo?.keywords) ? c.seo.keywords : rec.seo!.keywords
+    }
   };
 }
 

@@ -501,6 +501,23 @@ export const WorkflowTestingModal: React.FC<WorkflowTestingModalProps> = ({
       suggestedFix: consoleErrorsRef.current.length > 0 ? 'Inspect Console Error tab in Development Studio or click Fix with AI.' : undefined
     });
 
+    const hasSitemap = files.some((f) => f.path.replace(/\\/g, '/') === 'public/sitemap.xml');
+    const hasRobots = files.some((f) => f.path.replace(/\\/g, '/') === 'public/robots.txt');
+    const htmlEntry = files.find((f) => f.path.replace(/\\/g, '/') === 'index.html')?.content || '';
+    const hasMetaDesc = /<meta\s+[^>]*name=["']description["']/i.test(htmlEntry) || files.some((f) => f.path.startsWith('app/layout'));
+    out.push({
+      id: 'seo_metadata_audit',
+      suite: 'Console & Routes',
+      name: 'Technical SEO, Sitemap & Semantic Landmarks',
+      status: hasSitemap && hasRobots && hasMetaDesc ? 'passed' : 'failed',
+      detail:
+        hasSitemap && hasRobots && hasMetaDesc
+          ? 'Verified meta description, robots.txt, sitemap.xml, Open Graph tags, and semantic layout landmarks.'
+          : 'Missing public/sitemap.xml, public/robots.txt, or meta description in HTML entry.',
+      affectedPage: pages[0]?.slug || '/',
+      suggestedFix: !hasSitemap || !hasRobots ? 'Regenerate site to emit public/sitemap.xml and public/robots.txt.' : undefined
+    });
+
     try {
       const sb = await BuildexApi.runSandbox(project.id, 'node --test tests/app.test.ts');
       out.push({

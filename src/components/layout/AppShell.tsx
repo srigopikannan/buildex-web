@@ -4,7 +4,6 @@ import {
   Home,
   FolderKanban,
   Wand2,
-  Code2,
   Settings,
   PanelLeftClose,
   PanelLeftOpen,
@@ -26,7 +25,6 @@ export type AppRoute =
   | 'home'
   | 'projects'
   | 'creator'
-  | 'studio'
   | 'settings'
   | 'login'
   | 'signup'
@@ -42,11 +40,10 @@ interface AppShellProps {
   children: React.ReactNode;
 }
 
-const NAV_ITEMS: Array<{ id: 'home' | 'projects' | 'creator' | 'studio' | 'settings'; label: string; icon: any }> = [
+const NAV_ITEMS: Array<{ id: 'home' | 'projects' | 'creator' | 'settings'; label: string; icon: any }> = [
   { id: 'home', label: 'Home', icon: Home },
   { id: 'projects', label: 'My Projects', icon: FolderKanban },
   { id: 'creator', label: 'Website Creator', icon: Wand2 },
-  { id: 'studio', label: 'Development Studio', icon: Code2 },
   { id: 'settings', label: 'Settings', icon: Settings }
 ];
 

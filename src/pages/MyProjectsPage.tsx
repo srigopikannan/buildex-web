@@ -4,7 +4,6 @@ import {
   Plus,
   Search,
   Eye,
-  Code2,
   Edit3,
   Copy,
   Download,
@@ -21,9 +20,11 @@ import { Badge } from '../components/ui/Badge';
 import { Input, Textarea } from '../components/ui/Input';
 import { Modal } from '../components/ui/Modal';
 import { EmptyState, PageTransition, StaggerGrid, StaggerItem } from '../components/ui/MotionPrimitives';
-import { ExportDeployModal, type ExportModalTab } from '../components/studio/ExportDeployModal';
+import { BuildexApi } from '../services/api';
+import { ExportDeployModal, type ExportModalTab } from '../components/workspace/ExportDeployModal';
+import { WorkflowTestingModal } from '../components/workspace/WorkflowTestingModal';
 import type { AppRoute } from '../components/layout/AppShell';
-import type { Project, WebsiteCategory } from '../types/buildex';
+import type { Project, ProjectFile, WebsiteCategory } from '../types/buildex';
 
 interface MyProjectsPageProps {
   onNavigate: (route: AppRoute) => void;
@@ -49,6 +50,8 @@ export const MyProjectsPage: React.FC<MyProjectsPageProps> = ({ onNavigate }) =>
   const [renameValue, setRenameValue] = useState('');
   const [deleteTarget, setDeleteTarget] = useState<Project | null>(null);
   const [previewProject, setPreviewProject] = useState<Project | null>(null);
+  const [testingProject, setTestingProject] = useState<Project | null>(null);
+  const [testingFiles, setTestingFiles] = useState<ProjectFile[]>([]);
   const [exportProject, setExportProject] = useState<Project | null>(null);
   const [exportTab, setExportTab] = useState<ExportModalTab>('export');
   const [exportAutoZip, setExportAutoZip] = useState(false);
@@ -321,30 +324,18 @@ export const MyProjectsPage: React.FC<MyProjectsPageProps> = ({ onNavigate }) =>
                           className="flex-1"
                           onClick={async () => {
                             await selectProject(project.id);
-                            onNavigate('studio');
-                          }}
-                          leftIcon={<Code2 className="w-3.5 h-3.5" />}
-                        >
-                          Edit
-                        </Button>
-
-                        <Button
-                          size="xs"
-                          variant="secondary"
-                          onClick={async () => {
-                            await selectProject(project.id);
                             onNavigate('creator');
                           }}
-                          title="Customize in Website Creator"
+                          leftIcon={<Wand2 className="w-3.5 h-3.5" />}
                         >
-                          <Wand2 className="w-3.5 h-3.5" />
+                          Edit Website
                         </Button>
 
                         <Button
                           size="xs"
                           variant="outline"
                           onClick={() => setPreviewProject(project)}
-                          title="Preview Live App"
+                          title="Preview & Test Live App"
                         >
                           <Eye className="w-3.5 h-3.5" />
                         </Button>
@@ -484,21 +475,62 @@ export const MyProjectsPage: React.FC<MyProjectsPageProps> = ({ onNavigate }) =>
                 Download Complete Project
               </Button>
               <Button
+                variant="secondary"
+                onClick={async () => {
+                  const target = previewProject;
+                  setPreviewProject(null);
+                  try {
+                    const res = await BuildexApi.getFiles(target.id);
+                    setTestingFiles(res.files || []);
+                  } catch {
+                    setTestingFiles([]);
+                  }
+                  setTestingProject(target);
+                }}
+              >
+                Test Website &amp; Workflows
+              </Button>
+              <Button
                 variant="primary"
                 onClick={async () => {
                   const id = previewProject.id;
                   setPreviewProject(null);
                   await selectProject(id);
-                  onNavigate('studio');
+                  onNavigate('creator');
                 }}
-                leftIcon={<Code2 className="w-4 h-4" />}
+                leftIcon={<Wand2 className="w-4 h-4" />}
               >
-                Open in Development Studio
+                Customize in Creator
               </Button>
             </div>
           </div>
         )}
       </Modal>
+
+      {testingProject && (() => {
+        let testPages: Array<{ id?: string; slug: string; name: string; purpose?: string }> = [];
+        try {
+          const parsed = JSON.parse(testingProject.config_json || '{}');
+          testPages = (parsed?.customization?.pages || []).filter((p: any) => p.enabled);
+        } catch {
+          testPages = [];
+        }
+        if (testPages.length === 0) testPages = [{ slug: '/', name: 'Home', purpose: 'Homepage' }];
+        return (
+          <WorkflowTestingModal
+            open={Boolean(testingProject)}
+            onClose={() => setTestingProject(null)}
+            project={testingProject}
+            files={testingFiles}
+            pages={testPages}
+            previewUrl={`/api/projects/${testingProject.id}/preview`}
+            onOpenPreviewPage={() => {
+              setPreviewProject(testingProject);
+            }}
+            onPageStatusUpdate={() => {}}
+          />
+        );
+      })()}
 
       {exportProject && (
         <ExportDeployModal

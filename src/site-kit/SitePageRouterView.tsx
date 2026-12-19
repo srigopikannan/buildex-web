@@ -776,26 +776,82 @@ export function SitePageRouterView({
       )}
 
       {features.length > 0 && activeRoute === homeSlug && (
-        <section className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 bx-reveal">
-          {features.slice(0, 3).map((feat) => (
-            <div key={feat.name} className="bx-card p-4 space-y-1">
-              <div className="text-[11px] font-bold uppercase bx-label" style={{ color: 'var(--accent-color)' }}>
-                {feat.category}
-              </div>
-              <div className="text-sm font-bold" style={{ color: 'var(--heading-color)' }}>{feat.name}</div>
-              <p className="text-xs opacity-85">{feat.description}</p>
-            </div>
-          ))}
+        <section className="space-y-4">
+          <h2 className="text-lg font-bold" style={{ color: 'var(--heading-color)' }}>
+            Core Capabilities
+          </h2>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
+            {features.slice(0, 6).map((feat) => (
+              <article key={feat.name} className="bx-card bx-scroll-item p-4 space-y-1.5">
+                <div className="text-[11px] font-bold uppercase bx-label" style={{ color: 'var(--accent-color)' }}>
+                  {feat.category}
+                </div>
+                <h3 className="text-sm font-bold" style={{ color: 'var(--heading-color)' }}>
+                  {feat.name}
+                </h3>
+                <p className="text-xs opacity-85">{feat.description}</p>
+              </article>
+            ))}
+          </div>
         </section>
       )}
 
-      <SiteCatalog
-        siteMeta={siteMeta}
-        catalogItems={catalogItems}
-        copy={copy}
-        onAddToCart={onAddToCart}
-        onNotify={onNotify}
-      />
+      {activeRoute === homeSlug && siteMeta.styleKey !== 'dashboard-ui' && (
+        <section className="bx-card bx-scroll-item p-6 sm:p-8 grid grid-cols-1 lg:grid-cols-12 gap-6 items-center">
+          <div className="lg:col-span-5">
+            <svg
+              role="img"
+              aria-label={`${siteMeta.brand} layout showcase visual`}
+              viewBox="0 0 360 180"
+              className="w-full h-40 rounded-xl bx-media-zoom"
+              fill="none"
+            >
+              <rect width="360" height="180" rx="16" fill="var(--secondary-color)" />
+              <rect x="24" y="24" width="140" height="18" rx="9" fill="var(--primary-color)" />
+              <rect x="24" y="54" width="210" height="10" rx="5" fill="var(--heading-color)" opacity="0.28" />
+              <rect x="24" y="74" width="175" height="10" rx="5" fill="var(--heading-color)" opacity="0.2" />
+              <rect x="24" y="106" width="96" height="44" rx="12" fill="var(--surface-color)" stroke="var(--border-color)" />
+              <rect x="132" y="106" width="96" height="44" rx="12" fill="var(--surface-color)" stroke="var(--border-color)" />
+              <circle cx="294" cy="72" r="38" fill="var(--accent-color)" opacity="0.25" />
+              <circle cx="294" cy="72" r="20" fill="var(--primary-color)" />
+            </svg>
+          </div>
+          <div className="lg:col-span-7 space-y-3">
+            <span
+              className="bx-badge inline-flex px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
+              style={{ backgroundColor: 'var(--secondary-color)', color: 'var(--primary-color)' }}
+            >
+              {siteMeta.category} Experience · {routes.length} Routes
+            </span>
+            <h2 className="text-xl font-bold" style={{ color: 'var(--heading-color)' }}>
+              Built Around {siteMeta.brand}
+            </h2>
+            <p className="text-xs sm:text-sm leading-relaxed opacity-90">{siteMeta.purpose}</p>
+            <div className="flex flex-wrap gap-2 pt-1">
+              {routes.slice(0, 4).map((rt) => (
+                <button
+                  key={rt.slug}
+                  type="button"
+                  onClick={() => onNavigate(rt.slug)}
+                  className="bx-btn-secondary px-3 py-1.5 text-[11px] font-semibold"
+                >
+                  {rt.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        </section>
+      )}
+
+      <div className="bx-scroll-item">
+        <SiteCatalog
+          siteMeta={siteMeta}
+          catalogItems={catalogItems}
+          copy={copy}
+          onAddToCart={onAddToCart}
+          onNotify={onNotify}
+        />
+      </div>
     </div>
   );
 }

@@ -715,27 +715,66 @@ html, body {
   transform: ${motionDisabled ? 'none' : 'translateY(-3px)'};
 }
 
-/* Interactive Card Modes & Animations */
+/* Interactive Card Modes, Page Transitions & Advanced Animations */
 @keyframes bxPreviewReveal {
   from {
     opacity: ${anim.fadeEffects ? '0' : '1'};
     transform: ${
       anim.scaleIn
-        ? `scale(0.97) translate(${slideOffsetX}, ${slideOffsetY})`
+        ? `scale(0.97) translate3d(${slideOffsetX}, ${slideOffsetY}, 0)`
         : anim.slideEffects
-        ? `translate(${slideOffsetX}, ${slideOffsetY})`
+        ? `translate3d(${slideOffsetX}, ${slideOffsetY}, 0)`
         : 'none'
     };
   }
   to {
     opacity: 1;
-    transform: scale(1) translate(0px, 0px);
+    transform: scale(1) translate3d(0px, 0px, 0);
+  }
+}
+
+@keyframes bxPageEnter {
+  from {
+    opacity: ${motionDisabled ? '1' : '0'};
+    transform: ${
+      motionDisabled
+        ? 'none'
+        : anim.direction === 'left'
+        ? 'translate3d(14px, 0px, 0)'
+        : anim.direction === 'right'
+        ? 'translate3d(-14px, 0px, 0)'
+        : 'translate3d(0px, 10px, 0)'
+    };
+  }
+  to {
+    opacity: 1;
+    transform: translate3d(0px, 0px, 0);
   }
 }
 
 @keyframes bxAmbientDrift {
-  0%, 100% { transform: translate(0px, 0px) scale(1); }
-  50% { transform: translate(12px, -10px) scale(1.06); }
+  0%, 100% { transform: translate3d(0px, 0px, 0) scale(1); }
+  50% { transform: translate3d(14px, -12px, 0) scale(1.06); }
+}
+
+@keyframes bxFloatSlow {
+  0%, 100% { transform: translate3d(0px, 0px, 0) rotate(0deg); }
+  50% { transform: translate3d(0px, -12px, 0) rotate(4deg); }
+}
+
+@keyframes bxFloatReverse {
+  0%, 100% { transform: translate3d(0px, 0px, 0) rotate(18deg); }
+  50% { transform: translate3d(-8px, 10px, 0) rotate(24deg); }
+}
+
+@keyframes bxOrbitSpin {
+  from { transform: rotate(0deg); }
+  to { transform: rotate(360deg); }
+}
+
+@keyframes bxGradientPan {
+  0%, 100% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
 }
 
 .bx-reveal {
@@ -746,9 +785,54 @@ html, body {
   };
 }
 
+.bx-page-transition {
+  animation: ${
+    motionDisabled || anim.pageTransitions === false
+      ? 'none'
+      : `bxPageEnter ${Math.max(180, Math.min(durationMs, 420))}ms var(--motion-easing) both`
+  };
+}
+
+.bx-scroll-item {
+  opacity: ${motionDisabled || anim.scrollReveals === false ? '1' : '0'};
+  transform: ${motionDisabled || anim.scrollReveals === false ? 'none' : `translate3d(${slideOffsetX}, ${slideOffsetY}, 0)`};
+  transition: opacity var(--motion-duration) var(--motion-easing) var(--bx-stagger-delay, 0ms),
+    transform var(--motion-duration) var(--motion-easing) var(--bx-stagger-delay, 0ms);
+}
+
+.bx-scroll-item.is-visible {
+  opacity: 1;
+  transform: translate3d(0px, 0px, 0);
+}
+
+.bx-header.is-scrolled {
+  box-shadow: ${styleKey === 'flat-design' ? 'none' : '0 10px 30px -16px rgba(15, 23, 42, 0.2)'};
+}
+
+.bx-hero-gradient-text {
+  background: linear-gradient(120deg, var(--heading-color), var(--primary-color), var(--accent-color));
+  background-size: 200% auto;
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent !important;
+  ${anim.gradientAnimation && !motionDisabled ? 'animation: bxGradientPan 7s ease infinite;' : ''}
+}
+
+.bx-btn-primary:hover {
+  filter: ${motionDisabled ? 'none' : 'brightness(1.06)'};
+}
+
+.bx-media-zoom {
+  transition: transform ${motionDisabled ? '0ms' : '420ms'} var(--motion-easing);
+}
+
+.bx-card:hover .bx-media-zoom {
+  transform: ${motionDisabled ? 'none' : 'scale(1.04)'};
+}
+
 ${
-  anim.threeDEffects
-    ? `.bx-card:hover { transform: perspective(760px) rotateX(2deg) rotateY(-2deg) translateY(-4px) !important; }`
+  anim.threeDEffects && !motionDisabled
+    ? `.bx-card:hover { transform: perspective(800px) rotateX(2.5deg) rotateY(-2.5deg) translateY(-4px) !important; }`
     : ''
 }
 
@@ -757,6 +841,10 @@ ${
     animation-duration: 0.01ms !important;
     animation-delay: 0ms !important;
     transition-duration: 0.01ms !important;
+  }
+  .bx-scroll-item {
+    opacity: 1 !important;
+    transform: none !important;
   }
 }
 `;

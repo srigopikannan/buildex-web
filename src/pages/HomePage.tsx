@@ -45,11 +45,11 @@ const SHOWCASE_PANELS = [
   },
   {
     id: 'code',
-    label: '3. Full-Stack Code',
+    label: '3. Production Export',
     icon: Code2,
-    title: 'Code Generation & Studio',
-    subtitle: 'Inspect, edit, and run React, Node.js, Python, SQLite & tests in Monaco IDE.',
-    previewLines: ['src/App.tsx · src/styles/tokens.css', 'server/server.ts · server/db/schema.sql', 'tests/app.test.ts · Dockerfile']
+    title: 'Code Generation & Launch',
+    subtitle: 'Full-stack React, Next.js, Vue, Node.js, Python & SEO packages ready to preview & download.',
+    previewLines: ['src/App.tsx · src/styles/tokens.css', 'public/sitemap.xml · public/robots.txt', 'tests/app.test.ts · Dockerfile']
   }
 ];
 
@@ -81,9 +81,9 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
   const analyzedCount = projects.filter(p => p.status === 'analyzed' || p.status === 'configured' || p.status === 'generated').length;
   const recentProjects = projects.slice(0, 6);
 
-  const openProjectInStudio = async (projectId: string) => {
+  const openProjectInCreator = async (projectId: string) => {
     await selectProject(projectId);
-    onNavigate('studio');
+    onNavigate('creator');
   };
 
   return (
@@ -185,7 +185,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
 
               <div className="flex items-center justify-between text-[11px] text-[#657087] pt-1">
                 <span>Workflow: Describe → Customize → Review → Generate</span>
-                <span className="text-[#B78A68] font-semibold">Studio Ready</span>
+                <span className="text-[#B78A68] font-semibold">Launch Ready</span>
               </div>
             </div>
           </div>
@@ -211,7 +211,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
               desc: activeProject ? activeProject.name : 'Select latest workspace',
               icon: Play,
               accent: 'bg-[#EBF8F3] text-[#269B73]',
-              onClick: () => (activeProject ? onNavigate('studio') : onNavigate('projects'))
+              onClick: () => (activeProject ? onNavigate('creator') : onNavigate('projects'))
             },
             {
               title: 'Import Project',
@@ -228,11 +228,11 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
               onClick: () => onNavigate('creator', { creatorMode: 'analyze' })
             },
             {
-              title: 'Development Studio',
-              desc: 'Code, terminal & preview',
-              icon: Code2,
+              title: 'My Projects',
+              desc: 'Preview, test & export ZIPs',
+              icon: FolderKanban,
               accent: 'bg-[#182238] text-white',
-              onClick: () => onNavigate('studio')
+              onClick: () => onNavigate('projects')
             }
           ].map(action => {
             const Icon = action.icon;
@@ -284,7 +284,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
         <div className="flex items-center justify-between">
           <div>
             <h2 className="font-display text-2xl font-bold text-[#182238]">Recent Projects</h2>
-            <p className="text-xs text-[#657087] mt-0.5">Pick up where you left off in Website Creator or Development Studio.</p>
+            <p className="text-xs text-[#657087] mt-0.5">Pick up where you left off in Website Creator.</p>
           </div>
           {projects.length > 0 && (
             <Button variant="ghost" size="sm" onClick={() => onNavigate('projects')} rightIcon={<ArrowRight className="w-3.5 h-3.5" />}>
@@ -357,8 +357,8 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                           size="sm"
                           variant="primary"
                           className="flex-1"
-                          onClick={() => openProjectInStudio(project.id)}
-                          leftIcon={<Code2 className="w-3.5 h-3.5" />}
+                          onClick={() => openProjectInCreator(project.id)}
+                          leftIcon={<Wand2 className="w-3.5 h-3.5" />}
                         >
                           Continue Editing
                         </Button>

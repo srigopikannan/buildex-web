@@ -78,6 +78,16 @@ export class AIProviderService {
     return null;
   }
 
+  private async readJsonOnce(res: Response): Promise<{ json: any; rawText: string }> {
+    const rawText = await res.text();
+    if (!rawText) return { json: null, rawText: '' };
+    try {
+      return { json: JSON.parse(rawText), rawText };
+    } catch {
+      return { json: null, rawText };
+    }
+  }
+
   private async callGemini(prompt: string, apiKey: string, opts: CompletionOptions): Promise<CompletionResult> {
     const model = 'gemini-2.0-flash';
     const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
@@ -95,10 +105,10 @@ export class AIProviderService {
       })
     });
 
+    const { json } = await this.readJsonOnce(res);
     if (!res.ok) {
-      throw new Error(`Gemini HTTP ${res.status}`);
+      throw new Error(json?.error?.message || `Gemini HTTP ${res.status}`);
     }
-    const json = (await res.json()) as any;
     const text = json?.candidates?.[0]?.content?.parts?.[0]?.text || '';
     if (!text) throw new Error('Empty Gemini response');
     return {
@@ -130,10 +140,10 @@ export class AIProviderService {
       })
     });
 
+    const { json } = await this.readJsonOnce(res);
     if (!res.ok) {
-      throw new Error(`OpenAI HTTP ${res.status}`);
+      throw new Error(json?.error?.message || `OpenAI HTTP ${res.status}`);
     }
-    const json = (await res.json()) as any;
     const text = json?.choices?.[0]?.message?.content || '';
     if (!text) throw new Error('Empty OpenAI response');
     return {
@@ -161,10 +171,10 @@ export class AIProviderService {
       })
     });
 
+    const { json } = await this.readJsonOnce(res);
     if (!res.ok) {
-      throw new Error(`Anthropic HTTP ${res.status}`);
+      throw new Error(json?.error?.message || `Anthropic HTTP ${res.status}`);
     }
-    const json = (await res.json()) as any;
     const text = json?.content?.[0]?.text || '';
     if (!text) throw new Error('Empty Anthropic response');
     return {

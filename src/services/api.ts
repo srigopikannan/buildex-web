@@ -14,6 +14,38 @@ import type {
 
 const API = '/api';
 
+async function parseResponseBodyOnce<T = any>(
+  res: Response
+): Promise<{ data: T | null; rawText: string }> {
+  const rawText = await res.text();
+  if (!rawText) return { data: null, rawText: '' };
+  try {
+    return { data: JSON.parse(rawText) as T, rawText };
+  } catch {
+    return { data: null, rawText };
+  }
+}
+
+function formatHttpErrorMessage(res: Response, data: any, rawText: string, fallbackPrefix: string): string {
+  const fallback = `${fallbackPrefix} (${res.status})`;
+  if (data && typeof data === 'object') {
+    return data.error || data.message || fallback;
+  }
+  const trimmed = (rawText || '').trim();
+  if (!trimmed) {
+    if (res.status >= 502) {
+      return `Unable to reach BUILDEX backend service (HTTP ${res.status}). Ensure the server is running and retry.`;
+    }
+    return fallback;
+  }
+  if (/^\s*</.test(trimmed)) {
+    return res.status >= 502
+      ? `Unable to reach BUILDEX backend service (HTTP ${res.status}). Ensure the server is running and retry.`
+      : fallback;
+  }
+  return trimmed.slice(0, 280);
+}
+
 export async function requestJson<T>(url: string, options: RequestInit = {}): Promise<T> {
   const token = typeof window !== 'undefined' ? localStorage.getItem('buildex_token') : null;
   const headers: Record<string, string> = {
@@ -28,19 +60,21 @@ export async function requestJson<T>(url: string, options: RequestInit = {}): Pr
     headers
   });
 
+  const { data, rawText } = await parseResponseBodyOnce<T>(res);
+
   if (!res.ok) {
-    let msg = `Request failed (${res.status})`;
-    try {
-      const data = await res.json();
-      msg = data.error || msg;
-    } catch {
-      const txt = await res.text();
-      if (txt) msg = txt;
-    }
-    throw new Error(msg);
+    throw new Error(formatHttpErrorMessage(res, data, rawText, 'Request failed'));
   }
 
-  return res.json() as Promise<T>;
+  if (data === null) {
+    throw new Error(
+      rawText
+        ? 'Received non-JSON response from BUILDEX API.'
+        : `Empty response returned from BUILDEX API (${res.status}).`
+    );
+  }
+
+  return data;
 }
 
 export const BuildexApi = {
@@ -273,18 +307,9 @@ export const BuildexApi = {
     });
 
     if (!res.ok) {
-      let msg = `Export failed (${res.status})`;
-      let validation: any = undefined;
-      try {
-        const data = await res.json();
-        msg = data.error || msg;
-        validation = data.validation;
-      } catch {
-        const txt = await res.text();
-        if (txt) msg = txt;
-      }
-      const err: any = new Error(msg);
-      err.validation = validation;
+      const { data, rawText } = await parseResponseBodyOnce<any>(res);
+      const err: any = new Error(formatHttpErrorMessage(res, data, rawText, 'Export failed'));
+      err.validation = data?.validation;
       throw err;
     }
 

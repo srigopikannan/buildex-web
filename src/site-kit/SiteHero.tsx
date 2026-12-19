@@ -268,13 +268,193 @@ export function SiteHero({
     );
   }
 
-  // 6. Standard / Split / Full Banner / Glass / Neumorphism / Creative / Corporate / Gradient / Dark / Material / Soft / Flat
+  // 6. DARK DESIGN — Obsidian spotlight frame with glowing edge & live telemetry readout
+  if (styleKey === 'dark-design') {
+    return (
+      <section className="bx-reveal py-8 sm:py-12">
+        <div
+          className="bx-card p-6 sm:p-10 relative overflow-hidden grid grid-cols-1 lg:grid-cols-12 gap-8 items-center"
+          style={{
+            background: 'radial-gradient(circle at 85% 15%, color-mix(in srgb, var(--accent-color) 18%, transparent), var(--card-bg) 55%)'
+          }}
+        >
+          <div className="lg:col-span-7 space-y-4">
+            <span
+              className="bx-badge inline-flex items-center gap-2 px-3 py-1 rounded-full text-[11px] font-mono border"
+              style={{
+                backgroundColor: 'rgba(255,255,255,0.04)',
+                borderColor: 'var(--accent-color)',
+                color: 'var(--accent-color)'
+              }}
+            >
+              <Sparkles className="w-3 h-3" />
+              <span>{siteMeta.category} · {activeRole}</span>
+            </span>
+            <h1 className={`bx-h1 ${siteMeta.animations?.gradientAnimation ? 'bx-hero-gradient-text' : ''}`}>{heroTitle}</h1>
+            <p className="text-sm sm:text-base opacity-85 max-w-xl leading-relaxed">{heroSubtitle}</p>
+            <div className="flex flex-wrap gap-3 pt-2">
+              <button type="button" onClick={onPrimary} className="bx-btn-primary px-6 py-2.5 text-xs sm:text-sm font-semibold inline-flex items-center gap-2">
+                <span>{copy.getStarted}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button type="button" onClick={onSecondary} className="bx-btn-secondary px-5 py-2.5 text-xs sm:text-sm font-semibold">
+                {copy.learnMore}
+              </button>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 grid grid-cols-2 gap-3">
+            <div className="bx-card col-span-2 p-4 space-y-2 border" style={{ borderColor: 'var(--border-color)' }}>
+              <div className="flex items-center justify-between text-[11px] font-mono">
+                <span style={{ color: 'var(--accent-color)' }}>SYSTEM TELEMETRY</span>
+                <span>ACTIVE</span>
+              </div>
+              <svg
+                role="img"
+                aria-label={`${siteMeta.brand} dark system activity visualization`}
+                viewBox="0 0 280 54"
+                className="w-full h-12"
+                fill="none"
+              >
+                <polyline
+                  points="4,42 46,32 88,36 130,18 176,24 224,10 276,14"
+                  stroke="var(--accent-color)"
+                  strokeWidth="2.5"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                />
+                <circle cx="224" cy="10" r="4" fill="var(--primary-color)" />
+              </svg>
+            </div>
+            <div className="bx-card p-3.5">
+              <div className="text-[10px] font-mono uppercase opacity-70">Pages</div>
+              <div className="text-xl font-bold mt-1" style={{ color: 'var(--heading-color)' }}>{routes.length}</div>
+            </div>
+            <div className="bx-card p-3.5">
+              <div className="text-[10px] font-mono uppercase opacity-70">Modules</div>
+              <div className="text-xl font-bold mt-1" style={{ color: 'var(--accent-color)' }}>{itemCount}</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // 7. NEUMORPHISM — Extruded tactile twin-slab layout with recessed inset badge & dual-depth tiles
+  if (styleKey === 'neumorphism') {
+    return (
+      <section className="bx-reveal py-8 sm:py-11">
+        <div className="bx-card p-6 sm:p-9 grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
+          <div className="lg:col-span-7 space-y-4">
+            <div
+              className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-[11px] font-semibold"
+              style={{
+                backgroundColor: 'var(--background-color)',
+                boxShadow: 'inset 3px 3px 6px rgba(15,23,42,0.11), inset -3px -3px 6px rgba(255,255,255,0.85)',
+                color: 'var(--primary-color)'
+              }}
+            >
+              <Compass className="w-3.5 h-3.5" />
+              <span>{siteMeta.category} · {activeRole}</span>
+            </div>
+            <h1 className="bx-h1">{heroTitle}</h1>
+            <p className="text-sm sm:text-base opacity-85 leading-relaxed">{heroSubtitle}</p>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <button type="button" onClick={onPrimary} className="bx-btn-primary px-6 py-2.5 text-xs font-semibold inline-flex items-center gap-2">
+                <span>{copy.getStarted}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button type="button" onClick={onSecondary} className="bx-btn-secondary px-5 py-2.5 text-xs font-semibold">
+                {copy.learnMore}
+              </button>
+            </div>
+          </div>
+
+          <div className="lg:col-span-5 grid grid-cols-2 gap-4">
+            <div
+              className="col-span-2 p-4 rounded-2xl space-y-2"
+              style={{
+                backgroundColor: 'var(--background-color)',
+                boxShadow: 'inset 4px 4px 9px rgba(15,23,42,0.1), inset -4px -4px 9px rgba(255,255,255,0.85)'
+              }}
+            >
+              <div className="text-[11px] font-bold uppercase opacity-75">Tactile Control Surface</div>
+              <div className="text-sm font-bold" style={{ color: 'var(--heading-color)' }}>
+                {routes.length} Active Routes · {itemCount} Items
+              </div>
+            </div>
+            <div className="bx-card p-4 text-center">
+              <div className="text-xl font-bold" style={{ color: 'var(--primary-color)' }}>{routes.length}</div>
+              <div className="text-[11px] opacity-75">Views</div>
+            </div>
+            <div className="bx-card p-4 text-center">
+              <div className="text-xl font-bold" style={{ color: 'var(--accent-color)' }}>{activeRole}</div>
+              <div className="text-[11px] opacity-75">Role</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // 8. CORPORATE — Structured executive banner with benchmark pillar cards
+  if (styleKey === 'corporate') {
+    return (
+      <section className="bx-reveal py-7 sm:py-10 space-y-5">
+        <div className="bx-card p-6 sm:p-9 grid grid-cols-1 lg:grid-cols-12 gap-7 items-center">
+          <div className="lg:col-span-8 space-y-4">
+            <span
+              className="bx-badge bx-label inline-flex items-center gap-1.5 px-3 py-1 rounded-md text-[11px] font-bold uppercase"
+              style={{ backgroundColor: 'var(--secondary-color)', color: 'var(--primary-color)' }}
+            >
+              <ShieldCheck className="w-3.5 h-3.5" />
+              <span>{siteMeta.heroBadge} · {activeRole}</span>
+            </span>
+            <h1 className="bx-h1">{heroTitle}</h1>
+            <p className="text-sm sm:text-base max-w-2xl leading-relaxed opacity-90">{heroSubtitle}</p>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <button type="button" onClick={onPrimary} className="bx-btn-primary px-6 py-2.5 text-xs font-semibold inline-flex items-center gap-2">
+                <span>{copy.getStarted}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button type="button" onClick={onSecondary} className="bx-btn-secondary px-5 py-2.5 text-xs font-semibold">
+                {copy.learnMore}
+              </button>
+            </div>
+          </div>
+
+          <div className="lg:col-span-4 space-y-2.5 border-l pl-0 lg:pl-6" style={{ borderColor: 'var(--border-color)' }}>
+            {[
+              { label: 'Architecture', value: 'Enterprise Modular' },
+              { label: 'Active Navigation', value: `${routes.length} Verified Pages` },
+              { label: 'Access Control', value: `${activeRole} Workspace` }
+            ].map((row) => (
+              <div key={row.label} className="p-3 rounded-lg" style={{ backgroundColor: 'var(--secondary-color)' }}>
+                <div className="text-[10px] font-bold uppercase opacity-70">{row.label}</div>
+                <div className="text-xs font-bold mt-0.5" style={{ color: 'var(--heading-color)' }}>{row.value}</div>
+              </div>
+            ))}
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // 9. Remaining Styles + Layout Driven Composition (Modern Minimal, Glassmorphism, Creative, Material, Soft UI, Flat, Gradient)
+  const isGradientHeadline =
+    styleKey === 'gradient-design' ||
+    styleKey === 'creative' ||
+    Boolean(siteMeta.animations?.gradientAnimation);
+
   const isSplit =
     siteMeta.heroLayout === 'Split screen' ||
     siteMeta.heroLayout === 'Dashboard preview' ||
     siteMeta.heroLayout === 'Product showcase' ||
+    siteMeta.heroLayout === 'Text and illustration' ||
     styleKey === 'creative' ||
-    styleKey === 'corporate';
+    styleKey === 'glassmorphism';
+
+  const heroAlign = siteMeta.alignment === 'center' || siteMeta.heroLayout === 'Centered' ? 'center' : siteMeta.alignment || 'left';
 
   return (
     <section
@@ -282,7 +462,7 @@ export function SiteHero({
       style={{
         paddingTop: 'var(--section-padding)',
         paddingBottom: '2rem',
-        textAlign: (isSplit ? 'left' : siteMeta.alignment || 'left') as any
+        textAlign: (isSplit ? 'left' : heroAlign) as any
       }}
     >
       <div
@@ -302,7 +482,7 @@ export function SiteHero({
                     : 'linear-gradient(135deg, var(--primary-color), var(--accent-color))',
                 color: '#FFFFFF'
               }
-            : styleKey === 'glassmorphism' || styleKey === 'neumorphism'
+            : styleKey === 'glassmorphism' || styleKey === 'soft-ui' || styleKey === 'gradient-design'
             ? { padding: '1.75rem', borderRadius: 'var(--radius-card)' }
             : undefined
         }
@@ -312,7 +492,7 @@ export function SiteHero({
             isSplit
               ? 'lg:col-span-7 space-y-4'
               : `space-y-4 max-w-3xl ${
-                  siteMeta.alignment === 'center' ? 'mx-auto' : siteMeta.alignment === 'right' ? 'ml-auto' : ''
+                  heroAlign === 'center' ? 'mx-auto' : heroAlign === 'right' ? 'ml-auto' : ''
                 }`
           }
         >
@@ -325,8 +505,6 @@ export function SiteHero({
           >
             {siteMeta.heroLayout === 'Full video' ? (
               <Play className="w-3 h-3" />
-            ) : styleKey === 'corporate' ? (
-              <ShieldCheck className="w-3 h-3" />
             ) : (
               <Compass className="w-3 h-3" />
             )}
@@ -336,9 +514,9 @@ export function SiteHero({
           </span>
 
           <h1
-            className="bx-h1"
+            className={`bx-h1 ${!isBannerMode && isGradientHeadline ? 'bx-hero-gradient-text' : ''}`}
             style={{
-              color: isBannerMode ? '#FFFFFF' : 'var(--heading-color)'
+              color: isBannerMode ? '#FFFFFF' : isGradientHeadline ? undefined : 'var(--heading-color)'
             }}
           >
             {heroTitle}
@@ -353,9 +531,9 @@ export function SiteHero({
 
           <div
             className={`flex flex-wrap gap-3 pt-1 ${
-              !isSplit && siteMeta.alignment === 'center'
+              !isSplit && heroAlign === 'center'
                 ? 'justify-center'
-                : !isSplit && siteMeta.alignment === 'right'
+                : !isSplit && heroAlign === 'right'
                 ? 'justify-end'
                 : ''
             }`}
@@ -381,9 +559,15 @@ export function SiteHero({
         {isSplit && (
           <div className="lg:col-span-5">
             <div
-              className={`bx-card p-5 space-y-4 ${
+              className={`bx-card bx-media-zoom p-5 space-y-4 ${
                 styleKey === 'creative' ? 'lg:-rotate-1' : ''
               }`}
+              style={{
+                transform:
+                  siteMeta.animations?.floatingElements && siteMeta.animations?.intensity !== 'None'
+                    ? 'translate3d(calc(var(--bx-mx, 0px) * 0.25), calc(var(--bx-my, 0px) * 0.25), 0)'
+                    : undefined
+              }}
             >
               <div className="flex items-center justify-between text-xs font-semibold">
                 <span style={{ color: 'var(--accent-color)' }}>{siteMeta.category} Workspace</span>
@@ -394,20 +578,39 @@ export function SiteHero({
                   {routes.length} Pages
                 </span>
               </div>
-              <div className="grid grid-cols-2 gap-3">
-                <div className="p-3.5 rounded-xl" style={{ backgroundColor: 'var(--secondary-color)' }}>
-                  <div className="text-[11px] opacity-75 bx-label">Design Style</div>
-                  <div className="text-sm font-bold mt-0.5" style={{ color: 'var(--heading-color)' }}>
-                    {siteMeta.uiStyle}
+
+              {siteMeta.heroLayout === 'Text and illustration' ? (
+                <svg
+                  role="img"
+                  aria-label={`Interactive illustration representing ${siteMeta.brand}`}
+                  viewBox="0 0 320 120"
+                  className="w-full h-28 rounded-xl"
+                  fill="none"
+                >
+                  <rect width="320" height="120" rx="14" fill="var(--secondary-color)" />
+                  <circle cx="88" cy="60" r="36" fill="var(--primary-color)" opacity="0.16" />
+                  <circle cx="88" cy="60" r="20" fill="var(--accent-color)" opacity="0.85" />
+                  <rect x="148" y="34" width="132" height="12" rx="6" fill="var(--primary-color)" />
+                  <rect x="148" y="56" width="102" height="8" rx="4" fill="var(--accent-color)" opacity="0.65" />
+                  <rect x="148" y="74" width="84" height="16" rx="8" fill="var(--primary-color)" opacity="0.22" />
+                </svg>
+              ) : (
+                <div className="grid grid-cols-2 gap-3">
+                  <div className="p-3.5 rounded-xl" style={{ backgroundColor: 'var(--secondary-color)' }}>
+                    <div className="text-[11px] opacity-75 bx-label">Design Style</div>
+                    <div className="text-sm font-bold mt-0.5" style={{ color: 'var(--heading-color)' }}>
+                      {siteMeta.uiStyle}
+                    </div>
+                  </div>
+                  <div className="p-3.5 rounded-xl border" style={{ borderColor: 'var(--border-color)' }}>
+                    <div className="text-[11px] opacity-75 bx-label">Role Active</div>
+                    <div className="text-sm font-bold mt-0.5" style={{ color: 'var(--heading-color)' }}>
+                      {activeRole}
+                    </div>
                   </div>
                 </div>
-                <div className="p-3.5 rounded-xl border" style={{ borderColor: 'var(--border-color)' }}>
-                  <div className="text-[11px] opacity-75 bx-label">Role Active</div>
-                  <div className="text-sm font-bold mt-0.5" style={{ color: 'var(--heading-color)' }}>
-                    {activeRole}
-                  </div>
-                </div>
-              </div>
+              )}
+
               <div className="h-2 rounded-full overflow-hidden" style={{ backgroundColor: 'var(--secondary-color)' }}>
                 <div className="h-full w-4/5 rounded-full" style={{ backgroundColor: 'var(--primary-color)' }} />
               </div>

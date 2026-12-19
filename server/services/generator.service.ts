@@ -329,7 +329,7 @@ export class GeneratorService {
         4,
         quality.passed ? 'completed' : 'failed',
         quality.passed
-          ? `All 7 validation stages passed (${quality.score}/100). Ready in Development Studio.`
+          ? `All 7 validation stages passed (${quality.score}/100). Ready to Preview & Export.`
           : `Generation flagged issue: ${quality.checks.find((c) => c.status === 'failed')?.detail || 'Check Validation stages.'}`,
         100
       );
@@ -378,6 +378,7 @@ export class GeneratorService {
       .replace(/from\s+['"]\.\/types['"]/g, "from './siteTypes'")
       .replace(/from\s+['"]\.\/routeMatcher['"]/g, "from './routeMatcher'")
       .replace(/from\s+['"]\.\/SiteNavbar['"]/g, "from './Navbar'")
+      .replace(/from\s+['"]\.\/SiteMotionLayer['"]/g, "from './MotionLayer'")
       .replace(/from\s+['"]\.\/SiteHero['"]/g, "from './HeroSection'")
       .replace(/from\s+['"]\.\/SiteCatalog['"]/g, "from './InteractiveCatalog'")
       .replace(/from\s+['"]\.\/SiteLmsWorkspace['"]/g, "from './LmsWorkspace'")
@@ -456,7 +457,38 @@ export class GeneratorService {
       content: JSON.stringify(manifest, null, 2)
     });
 
-    // 2. index.html with preloaded Google Fonts matching typography config
+    // 2. index.html with preloaded Google Fonts + Full Technical SEO & JSON-LD
+    const seoTitle = sanitizeText(c.seo?.siteTitle || brand);
+    const seoDesc = sanitizeText(c.seo?.metaDescription || purpose);
+    const seoKeywords = (c.seo?.keywords && c.seo.keywords.length > 0 ? c.seo.keywords : [brand, spec.category])
+      .map((k) => sanitizeText(k))
+      .join(', ');
+    const seoCanonical = (c.seo?.canonicalUrl || `https://${slug}.example.com`).replace(/\/+$/, '');
+    const seoImage = c.seo?.socialImageUrl || '/brand-mark.svg';
+    const robotsDirective = c.seo?.allowIndexing === false ? 'noindex, nofollow' : 'index, follow';
+    const schemaType =
+      c.seo?.structuredDataType && c.seo.structuredDataType !== 'Auto'
+        ? c.seo.structuredDataType
+        : spec.category === 'Ecommerce'
+        ? 'Store'
+        : spec.category === 'Education'
+        ? 'EducationalOrganization'
+        : spec.category === 'Blog'
+        ? 'Blog'
+        : 'WebSite';
+
+    const staticJsonLd = JSON.stringify(
+      {
+        '@context': 'https://schema.org',
+        '@type': schemaType,
+        name: seoTitle,
+        description: seoDesc,
+        url: `${seoCanonical}/`
+      },
+      null,
+      2
+    ).replace(/<\/script/gi, '<\\/script');
+
     files.push({
       path: 'index.html',
       language: 'html',
@@ -465,10 +497,24 @@ export class GeneratorService {
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>${brand}</title>
+    <title>${seoTitle}</title>
+    <meta name="description" content="${seoDesc}" />
+    <meta name="keywords" content="${seoKeywords}" />
+    <meta name="robots" content="${robotsDirective}" />
+    <link rel="canonical" href="${seoCanonical}/" />
+    <meta property="og:type" content="website" />
+    <meta property="og:title" content="${seoTitle}" />
+    <meta property="og:description" content="${seoDesc}" />
+    <meta property="og:url" content="${seoCanonical}/" />
+    <meta property="og:image" content="${seoImage}" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="${seoTitle}" />
+    <meta name="twitter:description" content="${seoDesc}" />
+    <link rel="icon" type="image/svg+xml" href="/brand-mark.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link href="${googleFontsUrl}" rel="stylesheet" />
+    <script type="application/ld+json">${staticJsonLd}</script>
   </head>
   <body>
     <div id="root"></div>
@@ -476,6 +522,28 @@ export class GeneratorService {
   </body>
 </html>
 `
+    });
+
+    const todayIso = new Date().toISOString().split('T')[0];
+    const sitemapEntries = routes
+      .map((r) => {
+        const cleanSlug = r.slug.startsWith('/') ? r.slug : `/${r.slug}`;
+        const url = cleanSlug === '/' ? `${seoCanonical}/` : `${seoCanonical}${cleanSlug}`;
+        const priority = r.isHomepage || cleanSlug === '/' ? '1.0' : '0.8';
+        return `  <url>\n    <loc>${url}</loc>\n    <lastmod>${todayIso}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>${priority}</priority>\n  </url>`;
+      })
+      .join('\n');
+
+    files.push({
+      path: 'public/sitemap.xml',
+      language: 'xml',
+      content: `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${sitemapEntries}\n</urlset>\n`
+    });
+
+    files.push({
+      path: 'public/robots.txt',
+      language: 'plaintext',
+      content: `User-agent: *\n${c.seo?.allowIndexing === false ? 'Disallow: /' : 'Allow: /'}\n\nSitemap: ${seoCanonical}/sitemap.xml\n`
     });
 
     // 3. Design Tokens, Stylesheet & Tailwind/CSS Fallback
@@ -504,10 +572,16 @@ export class GeneratorService {
 
     // Local SVG Asset + Design Token Hook + API Client Service
     const initialChar = brand.charAt(0).toUpperCase() || 'A';
+    const brandSvg = `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">\n  <rect width="64" height="64" rx="16" fill="${c.colours.primary}"/>\n  <circle cx="48" cy="16" r="8" fill="${c.colours.accent}"/>\n  <text x="20" y="42" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="28" font-weight="700">${initialChar}</text>\n</svg>\n`;
     files.push({
       path: 'src/assets/brand-mark.svg',
       language: 'xml',
-      content: `<svg xmlns="http://www.w3.org/2000/svg" width="64" height="64" viewBox="0 0 64 64" fill="none">\n  <rect width="64" height="64" rx="16" fill="${c.colours.primary}"/>\n  <circle cx="48" cy="16" r="8" fill="${c.colours.accent}"/>\n  <text x="20" y="42" fill="#FFFFFF" font-family="system-ui, sans-serif" font-size="28" font-weight="700">${initialChar}</text>\n</svg>\n`
+      content: brandSvg
+    });
+    files.push({
+      path: 'public/brand-mark.svg',
+      language: 'xml',
+      content: brandSvg
     });
 
     files.push({
@@ -919,6 +993,11 @@ export class AppComponent {
         content: this.loadSiteKitSource('SiteNavbar.tsx', isTS)
       });
       files.push({
+        path: `src/components/MotionLayer.${ext}`,
+        language: isTS ? 'typescript' : 'javascript',
+        content: this.loadSiteKitSource('SiteMotionLayer.tsx', isTS)
+      });
+      files.push({
         path: `src/components/HeroSection.${ext}`,
         language: isTS ? 'typescript' : 'javascript',
         content: this.loadSiteKitSource('SiteHero.tsx', isTS)
@@ -981,7 +1060,7 @@ export default App;
         files.push({
           path: `app/layout.${ext}`,
           language: isTS ? 'typescript' : 'javascript',
-          content: `import '../src/styles/index.css';\nimport '../src/styles/tokens.css';\n\nexport const metadata = { title: '${brand}' };\n\nexport default function RootLayout({ children }${isTS ? ': { children: React.ReactNode }' : ''}) {\n  return (\n    <html lang="en">\n      <head>\n        <link rel="preconnect" href="https://fonts.googleapis.com" />\n        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />\n        <link href="${googleFontsUrl}" rel="stylesheet" />\n      </head>\n      <body>{children}</body>\n    </html>\n  );\n}\n`
+          content: `import '../src/styles/index.css';\nimport '../src/styles/tokens.css';\n\nexport const metadata = {\n  title: '${seoTitle}',\n  description: '${seoDesc}',\n  keywords: '${seoKeywords}',\n  robots: '${robotsDirective}',\n  alternates: { canonical: '${seoCanonical}/' },\n  openGraph: {\n    title: '${seoTitle}',\n    description: '${seoDesc}',\n    type: 'website',\n    url: '${seoCanonical}/'\n  }\n};\n\nexport default function RootLayout({ children }${isTS ? ': { children: React.ReactNode }' : ''}) {\n  return (\n    <html lang="${primaryLangKey === 'Tamil' ? 'ta' : primaryLangKey === 'Hindi' ? 'hi' : 'en'}">\n      <head>\n        <link rel="preconnect" href="https://fonts.googleapis.com" />\n        <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />\n        <link href="${googleFontsUrl}" rel="stylesheet" />\n      </head>\n      <body>{children}</body>\n    </html>\n  );\n}\n`
         });
         files.push({
           path: `app/page.${ext}`,

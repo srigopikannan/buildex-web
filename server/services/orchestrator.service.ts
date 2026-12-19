@@ -51,7 +51,7 @@ export const BUILDEX_CORE_CAPABILITIES = [
   {
     id: 'ai_development_assistant',
     name: 'AI Development Assistant',
-    role: 'Assists in Development Studio with explanations, code edits, debugging, styling, and new pages.'
+    role: 'Assists with code explanations, improvements, debugging, styling, and new pages.'
   }
 ] as const;
 

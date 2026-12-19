@@ -207,12 +207,17 @@ export const StepReview: React.FC<StepReviewProps> = ({ config, loading, onEdit,
             <div className="flex gap-2">
               <button type="button" onClick={() => onEdit('stack')} className="text-xs text-[#5B4BC4] hover:underline">Stack</button>
               <button type="button" onClick={() => onEdit('pages')} className="text-xs text-[#5B4BC4] hover:underline">Pages</button>
+              <button type="button" onClick={() => onEdit('seo')} className="text-xs text-[#5B4BC4] hover:underline">SEO</button>
             </div>
           </div>
           <div className="text-xs space-y-1.5 text-[#657087]">
             <div><strong className="text-[#182238]">Frontend:</strong> {c.techStack.frontend} ({c.techStack.language}) · {c.techStack.styling}</div>
             <div><strong className="text-[#182238]">Backend &amp; DB:</strong> {c.techStack.backend} + {c.techStack.database}</div>
             <div><strong className="text-[#182238]">Auth &amp; Deploy:</strong> {c.techStack.auth} · {c.techStack.deployment}</div>
+            <div>
+              <strong className="text-[#182238]">SEO &amp; Sitemap:</strong> {c.seo?.siteTitle || spec.websiteName} ·{' '}
+              {c.seo?.allowIndexing === false ? 'noindex' : 'index, follow'} · {c.seo?.keywords?.length || 0} keywords
+            </div>
             <div><strong className="text-[#182238]">Custom Pages:</strong> {customPages.length} custom · {enabledPages.length} total selected</div>
           </div>
           <div className="flex flex-wrap gap-1.5 pt-1 max-h-36 overflow-y-auto">
