@@ -2,10 +2,10 @@ import fs from 'node:fs';
 import path from 'node:path';
 import JSZip from 'jszip';
 import { v4 as uuidv4 } from 'uuid';
-import { AIProviderService } from './ai-provider.service';
-import { MainOrchestrator } from './orchestrator.service';
-import { AnalysisRepo } from '../db/repositories/analysis.repo';
-import { ProjectRepo } from '../db/repositories/project.repo';
+import { AIProviderService } from './ai-provider.service.js';
+import { MainOrchestrator } from './orchestrator.service.js';
+import { AnalysisRepo } from '../db/repositories/analysis.repo.js';
+import { ProjectRepo } from '../db/repositories/project.repo.js';
 import type {
   AnalysisMatchItem,
   InputSourceType,
@@ -13,7 +13,7 @@ import type {
   UploadedInputFile,
   WebsiteAnalysisReport,
   WebsiteCategory
-} from '../../src/types/buildex';
+} from '../../src/types/buildex.js';
 
 const UPLOADS_DIR = path.resolve(process.cwd(), 'data', 'uploads');
 if (!fs.existsSync(UPLOADS_DIR)) {

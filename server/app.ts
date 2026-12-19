@@ -1,12 +1,12 @@
 import express from 'express';
 import cors from 'cors';
-import { ENV } from './config/env';
-import { initDatabase } from './db/client';
-import { authRouter } from './routes/auth.routes';
-import { projectRouter } from './routes/project.routes';
-import { creatorRouter } from './routes/creator.routes';
-import { studioRouter } from './routes/studio.routes';
-import { errorHandler } from './middleware/auth.middleware';
+import { ENV } from './config/env.js';
+import { initDatabase } from './db/client.js';
+import { authRouter } from './routes/auth.routes.js';
+import { projectRouter } from './routes/project.routes.js';
+import { creatorRouter } from './routes/creator.routes.js';
+import { studioRouter } from './routes/studio.routes.js';
+import { errorHandler } from './middleware/auth.middleware.js';
 
 export function createApp() {
   initDatabase();

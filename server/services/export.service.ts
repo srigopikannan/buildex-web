@@ -1,16 +1,16 @@
 import JSZip from 'jszip';
-import { ProjectRepo } from '../db/repositories/project.repo';
+import { ProjectRepo } from '../db/repositories/project.repo.js';
 import {
   buildDesignSystemFiles,
   buildDesignSystemFolderName,
   listDesignSystemFileMeta,
   type DesignSystemFileMeta
-} from '../../shared/design-system-export';
-import { generateBuildexAiPrompt } from '../../shared/prompt-generator';
-import { getDesignSystemKey, getDesignSystemMeta } from '../../shared/design-systems';
-import { normalizeCustomization } from '../../src/styles/tokens';
-import type { BuildexProjectConfig, InputSourceType, WebsiteCategory } from '../../src/types/buildex';
-import type { ProjectRecord } from '../db/repositories/project.repo';
+} from '../../shared/design-system-export.js';
+import { generateBuildexAiPrompt } from '../../shared/prompt-generator.js';
+import { getDesignSystemKey, getDesignSystemMeta } from '../../shared/design-systems.js';
+import { normalizeCustomization } from '../../src/styles/tokens.js';
+import type { BuildexProjectConfig, InputSourceType, WebsiteCategory } from '../../src/types/buildex.js';
+import type { ProjectRecord } from '../db/repositories/project.repo.js';
 
 export interface DesignSystemManifest {
   projectId: string;

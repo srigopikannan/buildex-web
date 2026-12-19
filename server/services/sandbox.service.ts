@@ -1,7 +1,7 @@
 import { exec } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ProjectRepo } from '../db/repositories/project.repo';
+import { ProjectRepo } from '../db/repositories/project.repo.js';
 
 export interface SandboxExecutionResult {
   command: string;

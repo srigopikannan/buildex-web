@@ -12,15 +12,15 @@ import type {
   WebsiteCategory,
   WebsiteFeatureItem,
   WebsitePageItem
-} from '../types/buildex';
-import { EXTENDED_FEATURE_CATALOG, EXTENDED_PAGE_CATALOG } from './catalogs';
+} from '../types/buildex.js';
+import { EXTENDED_FEATURE_CATALOG, EXTENDED_PAGE_CATALOG } from './catalogs.js';
 import {
   DESIGN_SYSTEM_META,
   UI_STYLE_NAMES,
   buildDesignSystemCss,
   getDesignSystemKey,
   getDesignSystemMeta
-} from '../../shared/design-systems';
+} from '../../shared/design-systems.js';
 
 export {
   EXTENDED_FEATURE_CATALOG,

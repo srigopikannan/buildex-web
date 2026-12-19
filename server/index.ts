@@ -3,9 +3,9 @@ import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
 import { WebSocketServer, WebSocket } from 'ws';
-import { ENV } from './config/env';
-import { createApp, attachErrorHandler } from './app';
-import { MainOrchestrator } from './services/orchestrator.service';
+import { ENV } from './config/env.js';
+import { createApp, attachErrorHandler } from './app.js';
+import { MainOrchestrator } from './services/orchestrator.service.js';
 
 const app = createApp();
 

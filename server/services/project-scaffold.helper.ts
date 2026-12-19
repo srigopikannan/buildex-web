@@ -1,5 +1,5 @@
-import type { BuildexCustomization, ProjectSpecification } from '../../src/types/buildex';
-import type { ArchitecturePlan } from './design-intelligence.service';
+import type { BuildexCustomization, ProjectSpecification } from '../../src/types/buildex.js';
+import type { ArchitecturePlan } from './design-intelligence.service.js';
 
 export interface GeneratedScaffoldFile {
   path: string;

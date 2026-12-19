@@ -2,7 +2,7 @@ import type {
   BuildexCustomization,
   ProjectSpecification,
   RequirementCoverageReport
-} from '../../src/types/buildex';
+} from '../../src/types/buildex.js';
 
 const FORBIDDEN_GENERIC_SAAS_PATTERNS = [
   /Workflow Automation Pipeline/i,

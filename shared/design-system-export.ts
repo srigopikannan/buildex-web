@@ -1,6 +1,6 @@
-import { buildDesignSystemCss, getDesignSystemKey, getDesignSystemMeta } from './design-systems';
-import { buildContrastRatio, buildDesignGoogleFontsUrl } from './prompt-generator';
-import type { BuildexProjectConfig } from '../src/types/buildex';
+import { buildDesignSystemCss, getDesignSystemKey, getDesignSystemMeta } from './design-systems.js';
+import { buildContrastRatio, buildDesignGoogleFontsUrl } from './prompt-generator.js';
+import type { BuildexProjectConfig } from '../src/types/buildex.js';
 
 export interface DesignSystemFileMeta {
   filename: string;

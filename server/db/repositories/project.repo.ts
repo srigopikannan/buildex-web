@@ -1,5 +1,5 @@
 import { v4 as uuidv4 } from 'uuid';
-import { db } from '../client';
+import { db } from '../client.js';
 
 export interface ProjectRecord {
   id: string;

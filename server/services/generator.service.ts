@@ -1,12 +1,12 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import ts from 'typescript';
-import { ProjectRepo } from '../db/repositories/project.repo';
-import { AnalysisRepo } from '../db/repositories/analysis.repo';
-import { DesignIntelligenceService } from './design-intelligence.service';
-import { MainOrchestrator } from './orchestrator.service';
-import { QualityService } from './quality.service';
-import { GenerationValidationPipeline } from './generation-validator.service';
+import { ProjectRepo } from '../db/repositories/project.repo.js';
+import { AnalysisRepo } from '../db/repositories/analysis.repo.js';
+import { DesignIntelligenceService } from './design-intelligence.service.js';
+import { MainOrchestrator } from './orchestrator.service.js';
+import { QualityService } from './quality.service.js';
+import { GenerationValidationPipeline } from './generation-validator.service.js';
 import {
   buildConfigAndDeployFiles,
   buildDatabaseFiles,
@@ -16,17 +16,17 @@ import {
   buildPackageManifestData,
   slugifyProjectName,
   type ScaffoldContext
-} from './project-scaffold.helper';
-import { buildDesignSystemCss } from '../../shared/design-systems';
-import { buildUniversalRouteRegistry, normalizeRoutePath } from '../../shared/route-registry';
-import { buildSiteRuntimeData } from '../../shared/site-runtime';
-import { buildGoogleFontsHref, normalizeCustomization } from '../../src/styles/tokens';
+} from './project-scaffold.helper.js';
+import { buildDesignSystemCss } from '../../shared/design-systems.js';
+import { buildUniversalRouteRegistry, normalizeRoutePath } from '../../shared/route-registry.js';
+import { buildSiteRuntimeData } from '../../shared/site-runtime.js';
+import { buildGoogleFontsHref, normalizeCustomization } from '../../src/styles/tokens.js';
 import type {
   BuildexCustomization,
   BuildexProjectConfig,
   ProjectSpecification,
   WebsiteCategory
-} from '../../src/types/buildex';
+} from '../../src/types/buildex.js';
 
 const LOCALIZED_STRINGS: Record<
   'English' | 'Tamil' | 'Hindi',
@@ -639,7 +639,7 @@ export const COPY = ${JSON.stringify(LOCALIZED_STRINGS, null, 2)};
         language: 'html',
         content: `<script setup>
 import { ref, computed, onMounted, onUnmounted } from 'vue';
-import { SITE_META, ROUTES, DYNAMIC_ROUTES, CATALOG_ITEMS, COPY } from './data/siteConfig.${tsExt}';
+import { SITE_META, ROUTES, DYNAMIC_ROUTES, CATALOG_ITEMS, COPY } from './data/siteConfig.${tsExt}.js';
 
 const homeSlug = SITE_META.homepageSlug || ROUTES[0]?.slug || '/';
 const normalize = (p) => {
@@ -908,7 +908,7 @@ function submitInquiry() {
         language: 'typescript',
         content: `import { Component } from '@angular/core';
 import { CommonModule } from '@angular/common';
-import { SITE_META, ROUTES, CATALOG_ITEMS } from '../data/siteConfig.${tsExt}';
+import { SITE_META, ROUTES, CATALOG_ITEMS } from '../data/siteConfig.${tsExt}.js';
 
 @Component({
   selector: 'app-root',
@@ -1027,8 +1027,8 @@ export class AppComponent {
         path: `src/App.${ext}`,
         language: isTS ? 'typescript' : 'javascript',
         content: `import React from 'react';
-import { SiteApp } from './components/SiteApp';
-import { SITE_META, ROUTES, DYNAMIC_ROUTES, FEATURES, CATALOG_ITEMS, COPY } from './data/siteConfig';
+import { SiteApp } from './components/SiteApp.js';
+import { SITE_META, ROUTES, DYNAMIC_ROUTES, FEATURES, CATALOG_ITEMS, COPY } from './data/siteConfig.js';
 
 export function App() {
   return (
@@ -1186,7 +1186,7 @@ def submit_inquiry(payload: InquiryIn):
 import path from 'node:path';${c.techStack.auth !== 'None' ? "\nimport crypto from 'node:crypto';" : ''}
 import express from 'express';
 import cors from 'cors';
-import { SERVER_CONFIG } from './config/env';
+import { SERVER_CONFIG } from './config/env.js';
 
 const app = express();
 app.use(cors({ origin: SERVER_CONFIG.corsOrigin }));

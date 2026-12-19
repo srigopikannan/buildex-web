@@ -1,6 +1,6 @@
-import { ProjectRepo } from '../db/repositories/project.repo';
-import { AIProviderService } from './ai-provider.service';
-import { MainOrchestrator } from './orchestrator.service';
+import { ProjectRepo } from '../db/repositories/project.repo.js';
+import { AIProviderService } from './ai-provider.service.js';
+import { MainOrchestrator } from './orchestrator.service.js';
 
 export interface ProposedFileChange {
   path: string;

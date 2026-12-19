@@ -1,4 +1,4 @@
-import { UserRepo } from '../db/repositories/user.repo';
+import { UserRepo } from '../db/repositories/user.repo.js';
 
 export interface CompletionOptions {
   userId?: string;

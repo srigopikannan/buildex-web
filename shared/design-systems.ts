@@ -1,4 +1,4 @@
-import type { BuildexCustomization } from '../src/types/buildex';
+import type { BuildexCustomization } from '../src/types/buildex.js';
 
 export type DesignSystemId =
   | 'modern-minimal'

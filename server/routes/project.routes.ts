@@ -1,11 +1,11 @@
 import { Router, Request, Response } from 'express';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ProjectRepo } from '../db/repositories/project.repo';
-import { AnalysisRepo } from '../db/repositories/analysis.repo';
-import { requireAuthenticatedUser } from '../middleware/auth.middleware';
-import { PreviewService } from '../services/preview.service';
-import { IdeAssistService } from '../services/ide-assist.service';
+import { ProjectRepo } from '../db/repositories/project.repo.js';
+import { AnalysisRepo } from '../db/repositories/analysis.repo.js';
+import { requireAuthenticatedUser } from '../middleware/auth.middleware.js';
+import { PreviewService } from '../services/preview.service.js';
+import { IdeAssistService } from '../services/ide-assist.service.js';
 
 export const projectRouter = Router();
 projectRouter.use(requireAuthenticatedUser);

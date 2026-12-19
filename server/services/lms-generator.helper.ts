@@ -29,7 +29,7 @@ import {
   Play,
   FileText
 } from 'lucide-react';
-import { SITE_META, CATALOG_ITEMS } from '../data/siteConfig';
+import { SITE_META, CATALOG_ITEMS } from '../data/siteConfig.js';
 
 const INITIAL_ASSIGNMENTS = [
   { id: 'asg-1', course: 'CS301', title: 'Algorithm Complexity & Graph Lab', due: '2026-12-14', status: 'Pending', score: null${isTS ? ' as number | null' : ''} },

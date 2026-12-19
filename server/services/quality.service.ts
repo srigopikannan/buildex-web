@@ -1,8 +1,8 @@
-import { AnalysisRepo } from '../db/repositories/analysis.repo';
-import { ProjectRepo } from '../db/repositories/project.repo';
-import { MainOrchestrator } from './orchestrator.service';
-import { RequirementValidatorService } from './requirement-validator.service';
-import type { BuildexProjectConfig, QualityCheckResult } from '../../src/types/buildex';
+import { AnalysisRepo } from '../db/repositories/analysis.repo.js';
+import { ProjectRepo } from '../db/repositories/project.repo.js';
+import { MainOrchestrator } from './orchestrator.service.js';
+import { RequirementValidatorService } from './requirement-validator.service.js';
+import type { BuildexProjectConfig, QualityCheckResult } from '../../src/types/buildex.js';
 
 export class QualityService {
   private static instance: QualityService;

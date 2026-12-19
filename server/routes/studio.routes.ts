@@ -1,10 +1,10 @@
 import { Router, Request, Response } from 'express';
-import { requireAuthenticatedUser } from '../middleware/auth.middleware';
-import { ProjectRepo } from '../db/repositories/project.repo';
-import { AnalysisRepo } from '../db/repositories/analysis.repo';
-import { QualityService } from '../services/quality.service';
-import { SandboxService } from '../services/sandbox.service';
-import { ExportService } from '../services/export.service';
+import { requireAuthenticatedUser } from '../middleware/auth.middleware.js';
+import { ProjectRepo } from '../db/repositories/project.repo.js';
+import { AnalysisRepo } from '../db/repositories/analysis.repo.js';
+import { QualityService } from '../services/quality.service.js';
+import { SandboxService } from '../services/sandbox.service.js';
+import { ExportService } from '../services/export.service.js';
 
 export const studioRouter = Router();
 studioRouter.use(requireAuthenticatedUser);

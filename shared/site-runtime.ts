@@ -1,15 +1,15 @@
-import { getDesignSystemKey } from './design-systems';
-import { buildUniversalRouteRegistry } from './route-registry';
+import { getDesignSystemKey } from './design-systems.js';
+import { buildUniversalRouteRegistry } from './route-registry.js';
 import type {
   BuildexCustomization,
   ProjectSpecification,
   WebsiteCategory
-} from '../src/types/buildex';
+} from '../src/types/buildex.js';
 import type {
   SiteCatalogItem,
   SiteCopyLocale,
   SiteRuntimeData
-} from '../src/site-kit/types';
+} from '../src/site-kit/types.js';
 
 function clean(raw: string): string {
   return (raw || '').replace(/[`$\\]/g, '').replace(/"/g, "'").trim();

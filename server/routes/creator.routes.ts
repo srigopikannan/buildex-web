@@ -1,14 +1,14 @@
 import { Router, Request, Response } from 'express';
-import { requireAuthenticatedUser } from '../middleware/auth.middleware';
-import { ProjectRepo } from '../db/repositories/project.repo';
-import { AnalysisRepo } from '../db/repositories/analysis.repo';
-import { BUILDEX_CORE_CAPABILITIES } from '../services/orchestrator.service';
-import { RequirementService } from '../services/requirement.service';
-import { DesignIntelligenceService } from '../services/design-intelligence.service';
-import { RequirementValidatorService } from '../services/requirement-validator.service';
-import { GeneratorService } from '../services/generator.service';
-import { validateTechCompatibility, getContrastRatio } from '../../src/styles/tokens';
-import type { BuildexProjectConfig, WebsiteAnalysisReport } from '../../src/types/buildex';
+import { requireAuthenticatedUser } from '../middleware/auth.middleware.js';
+import { ProjectRepo } from '../db/repositories/project.repo.js';
+import { AnalysisRepo } from '../db/repositories/analysis.repo.js';
+import { BUILDEX_CORE_CAPABILITIES } from '../services/orchestrator.service.js';
+import { RequirementService } from '../services/requirement.service.js';
+import { DesignIntelligenceService } from '../services/design-intelligence.service.js';
+import { RequirementValidatorService } from '../services/requirement-validator.service.js';
+import { GeneratorService } from '../services/generator.service.js';
+import { validateTechCompatibility, getContrastRatio } from '../../src/styles/tokens.js';
+import type { BuildexProjectConfig, WebsiteAnalysisReport } from '../../src/types/buildex.js';
 
 export const creatorRouter = Router();
 const reqService = RequirementService.getInstance();

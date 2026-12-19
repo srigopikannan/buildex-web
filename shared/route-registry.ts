@@ -1,5 +1,5 @@
-import type { BuildexCustomization, ProjectSpecification, WebsitePageItem } from '../src/types/buildex';
-import type { SiteRouteItem } from '../src/site-kit/types';
+import type { BuildexCustomization, ProjectSpecification, WebsitePageItem } from '../src/types/buildex.js';
+import type { SiteRouteItem } from '../src/site-kit/types.js';
 
 export interface RouteRegistryResult {
   homepageSlug: string;

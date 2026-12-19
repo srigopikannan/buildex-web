@@ -1,8 +1,8 @@
 import crypto from 'node:crypto';
 import { Router, Request, Response } from 'express';
-import { ENV } from '../config/env';
-import { LOCAL_WORKSPACE_USER_ID } from '../db/client';
-import { UserRepo, verifyPassword } from '../db/repositories/user.repo';
+import { ENV } from '../config/env.js';
+import { LOCAL_WORKSPACE_USER_ID } from '../db/client.js';
+import { UserRepo, verifyPassword } from '../db/repositories/user.repo.js';
 import {
   createRateLimiter,
   extractRawSessionToken,
@@ -10,8 +10,8 @@ import {
   requireAuthenticatedUser,
   resolveRequestUserId,
   SESSION_COOKIE_NAME
-} from '../middleware/auth.middleware';
-import { sendPasswordResetOtpEmail, sendVerificationEmail } from '../services/mail.service';
+} from '../middleware/auth.middleware.js';
+import { sendPasswordResetOtpEmail, sendVerificationEmail } from '../services/mail.service.js';
 
 export const authRouter = Router();
 

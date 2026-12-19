@@ -1,4 +1,4 @@
-import { ProjectRepo } from '../db/repositories/project.repo';
+import { ProjectRepo } from '../db/repositories/project.repo.js';
 
 export class PreviewService {
   private static instance: PreviewService;

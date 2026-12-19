@@ -1,6 +1,6 @@
 import crypto from 'node:crypto';
 import { v4 as uuidv4 } from 'uuid';
-import { db } from '../client';
+import { db } from '../client.js';
 
 export interface UserRecord {
   id: string;

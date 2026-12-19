@@ -1,13 +1,13 @@
 import path from 'node:path';
 import ts from 'typescript';
-import { buildUniversalRouteRegistry, normalizeRoutePath } from '../../shared/route-registry';
-import { RequirementValidatorService } from './requirement-validator.service';
-import { SandboxService } from './sandbox.service';
+import { buildUniversalRouteRegistry, normalizeRoutePath } from '../../shared/route-registry.js';
+import { RequirementValidatorService } from './requirement-validator.service.js';
+import { SandboxService } from './sandbox.service.js';
 import type {
   BuildexCustomization,
   ProjectSpecification,
   ValidationPipelineStage
-} from '../../src/types/buildex';
+} from '../../src/types/buildex.js';
 
 export interface GeneratedFileItem {
   path: string;

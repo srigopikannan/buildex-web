@@ -1,6 +1,6 @@
 import { Request, Response, NextFunction } from 'express';
-import { LOCAL_WORKSPACE_USER_ID } from '../db/client';
-import { UserRepo } from '../db/repositories/user.repo';
+import { LOCAL_WORKSPACE_USER_ID } from '../db/client.js';
+import { UserRepo } from '../db/repositories/user.repo.js';
 
 export const SESSION_COOKIE_NAME = 'buildex_session';
 

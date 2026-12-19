@@ -2,14 +2,14 @@ import {
   getContrastRatio,
   getRecommendedCustomization,
   validateTechCompatibility
-} from '../../src/styles/tokens';
+} from '../../src/styles/tokens.js';
 import type {
   BuildexCustomization,
   ProjectSpecification,
   TechStackConfig,
   WebsiteCategory
-} from '../../src/types/buildex';
-import { MainOrchestrator } from './orchestrator.service';
+} from '../../src/types/buildex.js';
+import { MainOrchestrator } from './orchestrator.service.js';
 
 export interface ArchitecturePlan {
   projectName: string;

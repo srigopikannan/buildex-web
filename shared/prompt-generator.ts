@@ -1,5 +1,5 @@
-import { getDesignSystemKey, getDesignSystemMeta } from './design-systems';
-import type { BuildexProjectConfig, WebsiteFeatureItem } from '../src/types/buildex';
+import { getDesignSystemKey, getDesignSystemMeta } from './design-systems.js';
+import type { BuildexProjectConfig, WebsiteFeatureItem } from '../src/types/buildex.js';
 
 export function buildContrastRatio(fg: string, bg: string): number | null {
   const parse = (hex: string): [number, number, number] | null => {
