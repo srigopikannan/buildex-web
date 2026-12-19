@@ -2,7 +2,7 @@ import { DatabaseSync } from 'node:sqlite';
 import path from 'path';
 import fs from 'fs';
 
-const DATA_DIR =
+export const DATA_DIR =
   process.env.BUILDEX_DATA_DIR ||
   (process.env.VERCEL ? '/tmp/buildex-data' : path.resolve(process.cwd(), 'data'));
 if (!fs.existsSync(DATA_DIR)) {

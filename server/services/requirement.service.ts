@@ -4,6 +4,7 @@ import JSZip from 'jszip';
 import { v4 as uuidv4 } from 'uuid';
 import { AIProviderService } from './ai-provider.service.js';
 import { MainOrchestrator } from './orchestrator.service.js';
+import { DATA_DIR } from '../db/client.js';
 import { AnalysisRepo } from '../db/repositories/analysis.repo.js';
 import { ProjectRepo } from '../db/repositories/project.repo.js';
 import type {
@@ -15,7 +16,7 @@ import type {
   WebsiteCategory
 } from '../../src/types/buildex.js';
 
-const UPLOADS_DIR = path.resolve(process.cwd(), 'data', 'uploads');
+const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 if (!fs.existsSync(UPLOADS_DIR)) {
   fs.mkdirSync(UPLOADS_DIR, { recursive: true });
 }

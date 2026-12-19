@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { ProjectRepo } from '../db/repositories/project.repo.js';
 import { AnalysisRepo } from '../db/repositories/analysis.repo.js';
-import { requireAuthenticatedUser } from '../middleware/auth.middleware.js';
+import { DATA_DIR } from '../db/client.js';
 import { PreviewService } from '../services/preview.service.js';
 import { IdeAssistService } from '../services/ide-assist.service.js';
 
@@ -12,7 +12,8 @@ projectRouter.use(requireAuthenticatedUser);
 const resolveAuthId = (req: Request) => (req as any).authUserId as string;
 const previewService = PreviewService.getInstance();
 const ideAssist = IdeAssistService.getInstance();
-const UPLOADS_DIR = path.resolve(process.cwd(), 'data', 'uploads');
+import { requireAuthenticatedUser } from '../middleware/auth.middleware.js';
+const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 
 projectRouter.get('/', (req: Request, res: Response) => {
   const userId = resolveAuthId(req);

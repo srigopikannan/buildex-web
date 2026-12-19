@@ -1,6 +1,7 @@
 import { exec } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
+import { DATA_DIR } from '../db/client.js';
 import { ProjectRepo } from '../db/repositories/project.repo.js';
 
 export interface SandboxExecutionResult {
@@ -13,7 +14,7 @@ export interface SandboxExecutionResult {
 
 export class SandboxService {
   private static instance: SandboxService;
-  private sandboxRoot = path.resolve(process.cwd(), 'data', 'sandboxes');
+  private sandboxRoot = path.join(DATA_DIR, 'sandboxes');
 
   private constructor() {
     if (!fs.existsSync(this.sandboxRoot)) {
