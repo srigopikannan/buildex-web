@@ -47,12 +47,13 @@ studioRouter.post('/sandbox/run', async (req: Request, res: Response) => {
 
 // ==================== AI PROMPT & DESIGN SYSTEM ZIP EXPORT ====================
 
-studioRouter.post('/design-system/prompt/:projectId', (req: Request, res: Response) => {
+studioRouter.post('/design-system/prompt/:projectId', async (req: Request, res: Response) => {
   const userId = resolveAuthId(req);
   try {
-    const result = exporter.generateAiPrompt(req.params.projectId, userId, {
+    const result = await exporter.generateAiPrompt(req.params.projectId, userId, {
       config: req.body?.config,
-      variant: req.body?.variant
+      variant: req.body?.variant,
+      supabaseAccessToken: (req as any).supabaseAccessToken
     });
     res.json(result);
   } catch (err: any) {
@@ -60,10 +61,15 @@ studioRouter.post('/design-system/prompt/:projectId', (req: Request, res: Respon
   }
 });
 
-studioRouter.get('/design-system/manifest/:projectId', (req: Request, res: Response) => {
+studioRouter.get('/design-system/manifest/:projectId', async (req: Request, res: Response) => {
   const userId = resolveAuthId(req);
   try {
-    const manifest = exporter.getDesignSystemManifest(req.params.projectId, userId);
+    const manifest = await exporter.getDesignSystemManifest(
+      req.params.projectId,
+      userId,
+      undefined,
+      (req as any).supabaseAccessToken
+    );
     res.json(manifest);
   } catch (err: any) {
     res.status(404).json({ error: err.message });
@@ -73,7 +79,12 @@ studioRouter.get('/design-system/manifest/:projectId', (req: Request, res: Respo
 studioRouter.get('/design-system/zip/:projectId', async (req: Request, res: Response) => {
   const userId = resolveAuthId(req);
   try {
-    const { buffer, filename, fileCount } = await exporter.buildDesignSystemZip(req.params.projectId, userId);
+    const { buffer, filename, fileCount } = await exporter.buildDesignSystemZip(
+      req.params.projectId,
+      userId,
+      undefined,
+      (req as any).supabaseAccessToken
+    );
     res.setHeader('Content-Type', 'application/zip');
     res.setHeader('Content-Length', String(buffer.length));
     res.setHeader('Content-Disposition', `attachment; filename="${filename}"`);

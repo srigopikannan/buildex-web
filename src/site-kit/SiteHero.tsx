@@ -440,7 +440,125 @@ export function SiteHero({
     );
   }
 
-  // 9. Remaining Styles + Layout Driven Composition (Modern Minimal, Glassmorphism, Creative, Material, Soft UI, Flat, Gradient)
+  // 8b. CREATIVE — Overlapping studio collage with expressive sticker badge & asymmetric stack
+  if (styleKey === 'creative') {
+    return (
+      <section className="bx-reveal py-8 sm:py-12">
+        <div className="grid grid-cols-1 lg:grid-cols-12 gap-8 items-center">
+          <div className="lg:col-span-6 space-y-4">
+            <span
+              className="bx-badge inline-flex items-center gap-1.5 px-3.5 py-1.5 rounded-full text-[11px] font-bold -rotate-2"
+              style={{ backgroundColor: 'var(--accent-color)', color: '#FFFFFF' }}
+            >
+              <Sparkles className="w-3 h-3" />
+              <span>{siteMeta.heroBadge} · Creative Studio</span>
+            </span>
+            <h1 className="bx-h1 bx-hero-gradient-text">{heroTitle}</h1>
+            <p className="text-sm sm:text-base opacity-90 leading-relaxed">{heroSubtitle}</p>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <button type="button" onClick={onPrimary} className="bx-btn-primary px-6 py-3 text-xs font-bold inline-flex items-center gap-2">
+                <span>{copy.getStarted}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button type="button" onClick={onSecondary} className="bx-btn-secondary px-5 py-3 text-xs font-bold">
+                {copy.learnMore}
+              </button>
+            </div>
+          </div>
+
+          <div className="lg:col-span-6 relative grid grid-cols-2 gap-4">
+            <div
+              className="bx-card p-5 space-y-2 translate-y-2"
+              style={{ background: 'var(--gradient-bg)', color: '#FFFFFF' }}
+            >
+              <div className="text-[10px] uppercase tracking-widest opacity-85">Experimental Grid</div>
+              <div className="text-2xl font-bold">{routes.length} Pages</div>
+            </div>
+            <div className="bx-card p-5 space-y-2 -translate-y-2">
+              <div className="text-[10px] uppercase tracking-widest opacity-70">Interactive Blocks</div>
+              <div className="text-2xl font-bold" style={{ color: 'var(--primary-color)' }}>{itemCount}</div>
+            </div>
+            <div className="bx-card col-span-2 p-4 flex items-center justify-between text-xs">
+              <span className="font-semibold">Role Experience: {activeRole}</span>
+              <span className="px-2.5 py-0.5 rounded-full text-[10px] font-bold" style={{ backgroundColor: 'var(--secondary-color)', color: 'var(--primary-color)' }}>
+                Custom Motion
+              </span>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // 8c. FLAT DESIGN — Crisp geometric dual-tone poster block with zero shadows
+  if (styleKey === 'flat-design') {
+    return (
+      <section className="bx-reveal py-7 sm:py-10">
+        <div className="grid grid-cols-1 lg:grid-cols-12 overflow-hidden border" style={{ borderColor: 'var(--border-color)', borderRadius: 'var(--radius-card)' }}>
+          <div className="lg:col-span-7 p-6 sm:p-10 space-y-4" style={{ backgroundColor: 'var(--surface-color)' }}>
+            <span className="inline-block px-3 py-1 text-[11px] font-bold uppercase tracking-wider" style={{ backgroundColor: 'var(--accent-color)', color: '#FFFFFF' }}>
+              {siteMeta.category} · {activeRole}
+            </span>
+            <h1 className="bx-h1">{heroTitle}</h1>
+            <p className="text-sm sm:text-base opacity-90">{heroSubtitle}</p>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <button type="button" onClick={onPrimary} className="bx-btn-primary px-6 py-2.5 text-xs font-bold inline-flex items-center gap-2">
+                <span>{copy.getStarted}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button type="button" onClick={onSecondary} className="bx-btn-secondary px-5 py-2.5 text-xs font-bold">
+                {copy.learnMore}
+              </button>
+            </div>
+          </div>
+          <div className="lg:col-span-5 p-6 sm:p-10 flex flex-col justify-between gap-4" style={{ backgroundColor: 'var(--primary-color)', color: '#FFFFFF' }}>
+            <div className="text-xs font-bold uppercase tracking-widest opacity-80">Flat Architecture</div>
+            <div className="space-y-2">
+              <div className="text-3xl font-bold">{routes.length} Routes</div>
+              <div className="text-xs opacity-85">{itemCount} solid geometric modules · Zero elevation noise</div>
+            </div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // 8d. GRADIENT DESIGN — Bold directional gradient mesh stage
+  if (styleKey === 'gradient-design') {
+    return (
+      <section className="bx-reveal py-7 sm:py-10">
+        <div
+          className="p-7 sm:p-11 rounded-3xl text-white grid grid-cols-1 lg:grid-cols-12 gap-6 items-center"
+          style={{ background: 'var(--gradient-bg)' }}
+        >
+          <div className="lg:col-span-8 space-y-4">
+            <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/20 backdrop-blur-sm text-[11px] font-semibold">
+              <Sparkles className="w-3 h-3" />
+              <span>{siteMeta.heroBadge} · Gradient Flow</span>
+            </span>
+            <h1 className="bx-h1 !text-white">{heroTitle}</h1>
+            <p className="text-sm sm:text-base text-white/90 max-w-2xl leading-relaxed">{heroSubtitle}</p>
+            <div className="flex flex-wrap gap-3 pt-1">
+              <button type="button" onClick={onPrimary} className="px-6 py-2.5 rounded-full bg-white text-[#182238] text-xs font-bold inline-flex items-center gap-2 shadow-lg">
+                <span>{copy.getStarted}</span>
+                <ArrowRight className="w-4 h-4" />
+              </button>
+              <button type="button" onClick={onSecondary} className="px-5 py-2.5 rounded-full bg-white/15 border border-white/35 text-white text-xs font-semibold">
+                {copy.learnMore}
+              </button>
+            </div>
+          </div>
+          <div className="lg:col-span-4 rounded-2xl bg-white/15 backdrop-blur-md border border-white/25 p-5 space-y-3">
+            <div className="text-xs font-bold uppercase tracking-wider text-white/80">Live System</div>
+            <div className="text-3xl font-bold">{routes.length} Pages</div>
+            <div className="text-xs text-white/85">{itemCount} dynamic modules · {activeRole} view</div>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  // 9. Remaining Styles + Layout Driven Composition (Modern Minimal, Glassmorphism, Material, Soft UI)
   const isGradientHeadline =
     styleKey === 'gradient-design' ||
     styleKey === 'creative' ||

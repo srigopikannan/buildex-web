@@ -1,5 +1,7 @@
 import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
 import { BuildexApi } from '../services/api';
+import { isSupabaseConfigured } from '../lib/supabase';
+import { SupabaseProjectService } from '../services/supabaseProjects';
 import { useAuth } from './AuthContext';
 import type { InputSourceType, Project, ProjectFile, WebsiteCategory } from '../types/buildex';
 
@@ -39,9 +41,17 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
   const [loading, setLoading] = useState(true);
 
   const selectProject = useCallback(async (projectId: string) => {
-    const pRes = await BuildexApi.getProject(projectId);
-    setActiveProject(pRes.project);
+    const project = isSupabaseConfigured
+      ? await SupabaseProjectService.getProject(projectId)
+      : (await BuildexApi.getProject(projectId)).project;
+    setActiveProject(project);
     localStorage.setItem('buildex_active_project', projectId);
+
+    if (isSupabaseConfigured) {
+      setFiles([]);
+      setActiveFile(null);
+      return;
+    }
 
     const fRes = await BuildexApi.getFiles(projectId);
     const loaded = fRes.files || [];
@@ -66,8 +76,9 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
       }
       setLoading(true);
       try {
-        const res = await BuildexApi.listProjects();
-        const list = res.projects || [];
+        const list = isSupabaseConfigured
+          ? await SupabaseProjectService.listProjects()
+          : (await BuildexApi.listProjects()).projects || [];
         setProjects(list);
 
         if (list.length === 0) {
@@ -140,16 +151,22 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
       source_input?: string;
       config?: any;
     }) => {
-      const res = await BuildexApi.createProject(data);
-      await refreshProjects(res.project.id);
-      return res.project;
+      const project = isSupabaseConfigured && user
+        ? await SupabaseProjectService.createProject({ userId: user.id, ...data })
+        : (await BuildexApi.createProject(data)).project;
+      await refreshProjects(project.id);
+      return project;
     },
-    [refreshProjects]
+    [refreshProjects, user]
   );
 
   const renameProject = useCallback(
     async (projectId: string, name: string) => {
-      await BuildexApi.updateProject(projectId, { name });
+      if (isSupabaseConfigured) {
+        await SupabaseProjectService.updateProject(projectId, { name });
+      } else {
+        await BuildexApi.updateProject(projectId, { name });
+      }
       await refreshProjects(activeProject?.id === projectId ? projectId : activeProject?.id);
     },
     [activeProject?.id, refreshProjects]
@@ -157,16 +174,22 @@ export const ProjectProvider: React.FC<{ children: React.ReactNode }> = ({ child
 
   const duplicateProject = useCallback(
     async (projectId: string) => {
-      const res = await BuildexApi.duplicateProject(projectId);
-      await refreshProjects(res.project.id);
-      return res.project;
+      const project = isSupabaseConfigured && user
+        ? await SupabaseProjectService.duplicateProject(projectId, user.id)
+        : (await BuildexApi.duplicateProject(projectId)).project;
+      await refreshProjects(project.id);
+      return project;
     },
-    [refreshProjects]
+    [refreshProjects, user]
   );
 
   const deleteProject = useCallback(
     async (projectId: string) => {
-      await BuildexApi.deleteProject(projectId);
+      if (isSupabaseConfigured) {
+        await SupabaseProjectService.deleteProject(projectId);
+      } else {
+        await BuildexApi.deleteProject(projectId);
+      }
       await refreshProjects();
     },
     [refreshProjects]

@@ -14,6 +14,7 @@ import type {
   WebsitePageItem
 } from '../types/buildex.js';
 import { EXTENDED_FEATURE_CATALOG, EXTENDED_PAGE_CATALOG } from './catalogs.js';
+import { getDefaultUxArchitecture } from '../data/uxComponentLibrary.js';
 import {
   DESIGN_SYSTEM_META,
   UI_STYLE_NAMES,
@@ -50,8 +51,9 @@ export const FONT_OPTIONS: ReadonlyArray<{
   name: string;
   category: 'Sans-serif' | 'Serif' | 'Display' | 'Monospace';
   googleQuery: string;
+  systemSafe?: boolean;
 }> = [
-  // Sans-serif (20)
+  // Sans-serif (Google Fonts + Familiar MS Word System Stacks)
   { name: 'Inter', category: 'Sans-serif', googleQuery: 'Inter:wght@300;400;500;600;700;800' },
   { name: 'Roboto', category: 'Sans-serif', googleQuery: 'Roboto:wght@300;400;500;700' },
   { name: 'Poppins', category: 'Sans-serif', googleQuery: 'Poppins:wght@300;400;500;600;700;800' },
@@ -72,7 +74,18 @@ export const FONT_OPTIONS: ReadonlyArray<{
   { name: 'IBM Plex Sans', category: 'Sans-serif', googleQuery: 'IBM+Plex+Sans:wght@400;500;600;700' },
   { name: 'Fira Sans', category: 'Sans-serif', googleQuery: 'Fira+Sans:wght@400;500;600;700' },
   { name: 'Geist', category: 'Sans-serif', googleQuery: 'Geist:wght@400;500;600;700;800' },
-  // Serif (8)
+  { name: 'Arial', category: 'Sans-serif', googleQuery: '', systemSafe: true },
+  { name: 'Arial Narrow', category: 'Sans-serif', googleQuery: '', systemSafe: true },
+  { name: 'Calibri', category: 'Sans-serif', googleQuery: '', systemSafe: true },
+  { name: 'Aptos', category: 'Sans-serif', googleQuery: '', systemSafe: true },
+  { name: 'Aptos Display', category: 'Sans-serif', googleQuery: '', systemSafe: true },
+  { name: 'Helvetica', category: 'Sans-serif', googleQuery: '', systemSafe: true },
+  { name: 'Verdana', category: 'Sans-serif', googleQuery: '', systemSafe: true },
+  { name: 'Tahoma', category: 'Sans-serif', googleQuery: '', systemSafe: true },
+  { name: 'Segoe UI', category: 'Sans-serif', googleQuery: '', systemSafe: true },
+  { name: 'Trebuchet MS', category: 'Sans-serif', googleQuery: '', systemSafe: true },
+  { name: 'Century Gothic', category: 'Sans-serif', googleQuery: '', systemSafe: true },
+  // Serif (Google Fonts + Familiar MS Word System Stacks)
   { name: 'Playfair Display', category: 'Serif', googleQuery: 'Playfair+Display:wght@500;600;700;800' },
   { name: 'Merriweather', category: 'Serif', googleQuery: 'Merriweather:wght@400;700;900' },
   { name: 'Lora', category: 'Serif', googleQuery: 'Lora:wght@400;500;600;700' },
@@ -81,7 +94,14 @@ export const FONT_OPTIONS: ReadonlyArray<{
   { name: 'DM Serif Display', category: 'Serif', googleQuery: 'DM+Serif+Display:wght@400' },
   { name: 'EB Garamond', category: 'Serif', googleQuery: 'EB+Garamond:wght@400;500;600;700' },
   { name: 'Source Serif 4', category: 'Serif', googleQuery: 'Source+Serif+4:wght@400;600;700' },
-  // Display (7)
+  { name: 'Times New Roman', category: 'Serif', googleQuery: '', systemSafe: true },
+  { name: 'Georgia', category: 'Serif', googleQuery: '', systemSafe: true },
+  { name: 'Cambria', category: 'Serif', googleQuery: '', systemSafe: true },
+  { name: 'Garamond', category: 'Serif', googleQuery: '', systemSafe: true },
+  { name: 'Palatino Linotype', category: 'Serif', googleQuery: '', systemSafe: true },
+  { name: 'Constantia', category: 'Serif', googleQuery: '', systemSafe: true },
+  { name: 'Baskerville', category: 'Serif', googleQuery: '', systemSafe: true },
+  // Display (Google Fonts + Familiar MS Word System Stacks)
   { name: 'Oswald', category: 'Display', googleQuery: 'Oswald:wght@400;500;600;700' },
   { name: 'Bebas Neue', category: 'Display', googleQuery: 'Bebas+Neue:wght@400' },
   { name: 'Anton', category: 'Display', googleQuery: 'Anton:wght@400' },
@@ -89,11 +109,36 @@ export const FONT_OPTIONS: ReadonlyArray<{
   { name: 'Space Grotesk', category: 'Display', googleQuery: 'Space+Grotesk:wght@400;500;600;700' },
   { name: 'Syne', category: 'Display', googleQuery: 'Syne:wght@500;600;700;800' },
   { name: 'Archivo Black', category: 'Display', googleQuery: 'Archivo+Black:wght@400' },
-  // Monospace (4)
+  { name: 'Impact', category: 'Display', googleQuery: '', systemSafe: true },
+  { name: 'Bahnschrift', category: 'Display', googleQuery: '', systemSafe: true },
+  { name: 'Franklin Gothic', category: 'Display', googleQuery: '', systemSafe: true },
+  { name: 'Cooper Black', category: 'Display', googleQuery: '', systemSafe: true },
+  // Monospace (Google Fonts + Familiar MS Word System Stacks)
   { name: 'JetBrains Mono', category: 'Monospace', googleQuery: 'JetBrains+Mono:wght@400;500;600;700' },
   { name: 'Fira Code', category: 'Monospace', googleQuery: 'Fira+Code:wght@400;500;600;700' },
   { name: 'Source Code Pro', category: 'Monospace', googleQuery: 'Source+Code+Pro:wght@400;600;700' },
-  { name: 'IBM Plex Mono', category: 'Monospace', googleQuery: 'IBM+Plex+Mono:wght@400;500;600;700' }
+  { name: 'IBM Plex Mono', category: 'Monospace', googleQuery: 'IBM+Plex+Mono:wght@400;500;600;700' },
+  { name: 'Consolas', category: 'Monospace', googleQuery: '', systemSafe: true },
+  { name: 'Courier New', category: 'Monospace', googleQuery: '', systemSafe: true },
+  { name: 'Lucida Console', category: 'Monospace', googleQuery: '', systemSafe: true }
+];
+
+export const FONT_PAIRING_SUGGESTIONS: Array<{
+  id: string;
+  name: string;
+  mood: string;
+  heading: string;
+  display: string;
+  body: string;
+  nav: string;
+  button: string;
+}> = [
+  { id: 'editorial-classic', name: 'Editorial Vogue', mood: 'Refined Serif + Clean Sans', heading: 'Playfair Display', display: 'Playfair Display', body: 'Inter', nav: 'Work Sans', button: 'Inter' },
+  { id: 'modern-saas', name: 'Modern SaaS Studio', mood: 'Geometric Precision', heading: 'Plus Jakarta Sans', display: 'Space Grotesk', body: 'Inter', nav: 'Inter', button: 'Plus Jakarta Sans' },
+  { id: 'classic-office', name: 'Executive Word Suite', mood: 'Familiar Document Clarity', heading: 'Georgia', display: 'Cambria', body: 'Calibri', nav: 'Segoe UI', button: 'Segoe UI' },
+  { id: 'luxury-maison', name: 'Luxury Maison', mood: 'Gallery Serif + Minimal Sans', heading: 'Cormorant Garamond', display: 'Baskerville', body: 'Lato', nav: 'Montserrat', button: 'Montserrat' },
+  { id: 'creative-bold', name: 'Studio Expressive', mood: 'Avant-Garde Display', heading: 'Syne', display: 'Archivo Black', body: 'Manrope', nav: 'Manrope', button: 'Space Grotesk' },
+  { id: 'tech-mono', name: 'Developer Precision', mood: 'Technical & Scannable', heading: 'Space Grotesk', display: 'Bahnschrift', body: 'IBM Plex Sans', nav: 'IBM Plex Mono', button: 'JetBrains Mono' }
 ];
 
 export function buildGoogleFontsHref(fontNames: string[]): string {
@@ -412,6 +457,108 @@ export const COLOUR_PALETTES: Array<{
       cardBg: '#FFFFFF',
       footerBg: '#EBF3FF'
     }
+  },
+  {
+    id: 'monochromatic',
+    name: 'Monochromatic',
+    description: 'Tonal indigo scale layered cleanly from mist to midnight.',
+    colours: { primary: '#312E81', secondary: '#E0E7FF', accent: '#6366F1', background: '#F5F7FF', surface: '#FFFFFF', headingText: '#1E1B4B', bodyText: '#4338CA', mutedText: '#6366F1', buttonBg: '#312E81', buttonText: '#FFFFFF', linkColor: '#4F46E5', hoverColor: '#4338CA', border: '#C7D2FE', cardBg: '#FFFFFF', footerBg: '#EEF2FF' }
+  },
+  {
+    id: 'analogous',
+    name: 'Analogous',
+    description: 'Adjacent teal, emerald, and seafoam harmony.',
+    colours: { primary: '#0F766E', secondary: '#CCFBF1', accent: '#0284C7', background: '#F4FBF9', surface: '#FFFFFF', headingText: '#0F292E', bodyText: '#3B6168', mutedText: '#64858C', buttonBg: '#0F766E', buttonText: '#FFFFFF', linkColor: '#0284C7', hoverColor: '#0D9488', border: '#BFECE5', cardBg: '#FFFFFF', footerBg: '#E6F9F5' }
+  },
+  {
+    id: 'complementary',
+    name: 'Complementary',
+    description: 'Crisp cobalt balanced against warm terracotta contrast.',
+    colours: { primary: '#1E40AF', secondary: '#DBEAFE', accent: '#EA580C', background: '#F8FAFC', surface: '#FFFFFF', headingText: '#0F172A', bodyText: '#475569', mutedText: '#64748B', buttonBg: '#1E40AF', buttonText: '#FFFFFF', linkColor: '#EA580C', hoverColor: '#C2410C', border: '#CBD5E1', cardBg: '#FFFFFF', footerBg: '#EFF6FF' }
+  },
+  {
+    id: 'triadic',
+    name: 'Triadic',
+    description: 'Balanced violet, amber, and teal triadic harmony.',
+    colours: { primary: '#6D28D9', secondary: '#EDE9FE', accent: '#D97706', background: '#FAF8FF', surface: '#FFFFFF', headingText: '#1F1638', bodyText: '#524A6E', mutedText: '#7C7499', buttonBg: '#6D28D9', buttonText: '#FFFFFF', linkColor: '#0D9488', hoverColor: '#5B21B6', border: '#DDD6FE', cardBg: '#FFFFFF', footerBg: '#F3EEFF' }
+  },
+  {
+    id: 'split-complementary',
+    name: 'Split Complementary',
+    description: 'Plum primary paired with emerald and golden ochre accents.',
+    colours: { primary: '#7E22CE', secondary: '#F3E8FF', accent: '#059669', background: '#FCF9FF', surface: '#FFFFFF', headingText: '#23123A', bodyText: '#5B4973', mutedText: '#82719A', buttonBg: '#7E22CE', buttonText: '#FFFFFF', linkColor: '#059669', hoverColor: '#6B21A8', border: '#E9D5FF', cardBg: '#FFFFFF', footerBg: '#F5EBFF' }
+  },
+  {
+    id: 'earth-tones',
+    name: 'Earth Tones',
+    description: 'Olive bark, clay sand, and warm linen organic tones.',
+    colours: { primary: '#4D5D3B', secondary: '#EAE6DA', accent: '#A4643E', background: '#F7F4EE', surface: '#FFFFFF', headingText: '#262B1F', bodyText: '#5D5B4F', mutedText: '#827F71', buttonBg: '#4D5D3B', buttonText: '#FFFFFF', linkColor: '#A4643E', hoverColor: '#3B482D', border: '#DDD6C7', cardBg: '#FFFFFF', footerBg: '#EFECE3' }
+  },
+  {
+    id: 'neon',
+    name: 'Neon',
+    description: 'Electric cyber cyan and ultraviolet glow over midnight ink.',
+    colours: { primary: '#00E5FF', secondary: '#171C3A', accent: '#C026D3', background: '#090D1F', surface: '#111834', headingText: '#F8FAFC', bodyText: '#CBD5E1', mutedText: '#94A3B8', buttonBg: '#00E5FF', buttonText: '#090D1F', linkColor: '#38BDF8', hoverColor: '#22D3EE', border: '#27325C', cardBg: '#111834', footerBg: '#060916' }
+  },
+  {
+    id: 'vibrant',
+    name: 'Vibrant',
+    description: 'Energetic magenta coral with bright royal indigo highlights.',
+    colours: { primary: '#E11D48', secondary: '#FFE4E6', accent: '#4F46E5', background: '#FFFDFD', surface: '#FFFFFF', headingText: '#1F1228', bodyText: '#574A60', mutedText: '#81738A', buttonBg: '#E11D48', buttonText: '#FFFFFF', linkColor: '#4F46E5', hoverColor: '#BE123C', border: '#F5D0D8', cardBg: '#FFFFFF', footerBg: '#FFF1F2' }
+  },
+  {
+    id: 'muted',
+    name: 'Muted',
+    description: 'Desaturated slate sage and dusty rose for calm reading.',
+    colours: { primary: '#475569', secondary: '#E8ECEF', accent: '#9B7B76', background: '#F6F7F8', surface: '#FFFFFF', headingText: '#1E293B', bodyText: '#64748B', mutedText: '#94A3B8', buttonBg: '#475569', buttonText: '#FFFFFF', linkColor: '#9B7B76', hoverColor: '#334155', border: '#DCE1E6', cardBg: '#FFFFFF', footerBg: '#ECEFF2' }
+  },
+  {
+    id: 'minimal-bw',
+    name: 'Minimal Black and White',
+    description: 'Pure high-contrast gallery black on crisp paper white.',
+    colours: { primary: '#0A0A0A', secondary: '#F4F4F5', accent: '#262626', background: '#FFFFFF', surface: '#FFFFFF', headingText: '#0A0A0A', bodyText: '#525252', mutedText: '#737373', buttonBg: '#0A0A0A', buttonText: '#FFFFFF', linkColor: '#0A0A0A', hoverColor: '#404040', border: '#E5E5E5', cardBg: '#FFFFFF', footerBg: '#F9F9F9' }
+  },
+  {
+    id: 'luxury-gold',
+    name: 'Luxury Gold',
+    description: 'Deep obsidian velvet paired with burnished champagne gold.',
+    colours: { primary: '#C59B4F', secondary: '#211D17', accent: '#D4AF37', background: '#12100E', surface: '#1B1814', headingText: '#FAF6EE', bodyText: '#D6CFC2', mutedText: '#A89F91', buttonBg: '#C59B4F', buttonText: '#12100E', linkColor: '#E5C158', hoverColor: '#D4AF37', border: '#352F26', cardBg: '#1B1814', footerBg: '#0D0B09' }
+  },
+  {
+    id: 'corporate-blue',
+    name: 'Corporate Blue',
+    description: 'Authoritative enterprise navy and crisp cobalt clarity.',
+    colours: { primary: '#1E3A8A', secondary: '#DBEAFE', accent: '#2563EB', background: '#F8FAFC', surface: '#FFFFFF', headingText: '#0F172A', bodyText: '#475569', mutedText: '#64748B', buttonBg: '#1E3A8A', buttonText: '#FFFFFF', linkColor: '#2563EB', hoverColor: '#1D4ED8', border: '#CBD5E1', cardBg: '#FFFFFF', footerBg: '#EFF6FF' }
+  },
+  {
+    id: 'nature-inspired',
+    name: 'Nature Inspired',
+    description: 'Moss green, cedar leaf, and morning mist ivory.',
+    colours: { primary: '#166534', secondary: '#DCFCE7', accent: '#65A30D', background: '#F7FAF7', surface: '#FFFFFF', headingText: '#142619', bodyText: '#4B5E50', mutedText: '#728577', buttonBg: '#166534', buttonText: '#FFFFFF', linkColor: '#15803D', hoverColor: '#14532D', border: '#D1E7D5', cardBg: '#FFFFFF', footerBg: '#ECFDF3' }
+  },
+  {
+    id: 'warm-colours',
+    name: 'Warm Colours',
+    description: 'Burnt sienna, honey gold, and warm ivory canvas.',
+    colours: { primary: '#B45309', secondary: '#FEF3C7', accent: '#DC2626', background: '#FFFDF8', surface: '#FFFFFF', headingText: '#2D1A0E', bodyText: '#6B4E3D', mutedText: '#947462', buttonBg: '#B45309', buttonText: '#FFFFFF', linkColor: '#DC2626', hoverColor: '#92400E', border: '#F2DFC6', cardBg: '#FFFFFF', footerBg: '#FEF7E8' }
+  },
+  {
+    id: 'cool-colours',
+    name: 'Cool Colours',
+    description: 'Arctic teal, sapphire, and frosted ice slate.',
+    colours: { primary: '#0369A1', secondary: '#E0F2FE', accent: '#0D9488', background: '#F4FAFC', surface: '#FFFFFF', headingText: '#0C283B', bodyText: '#47657A', mutedText: '#6E899C', buttonBg: '#0369A1', buttonText: '#FFFFFF', linkColor: '#0D9488', hoverColor: '#075985', border: '#CDE4EF', cardBg: '#FFFFFF', footerBg: '#E6F5FA' }
+  },
+  {
+    id: 'retro',
+    name: 'Retro',
+    description: '70s mustard, avocado sage, and burnt tangerine print.',
+    colours: { primary: '#B85D19', secondary: '#F7E7CE', accent: '#2D6A4F', background: '#FBF6EE', surface: '#FFFDF9', headingText: '#2B2118', bodyText: '#5C4D40', mutedText: '#857466', buttonBg: '#B85D19', buttonText: '#FFFFFF', linkColor: '#2D6A4F', hoverColor: '#994810', border: '#E4D5C1', cardBg: '#FFFDF9', footerBg: '#F4E9D8' }
+  },
+  {
+    id: 'gradient-palettes',
+    name: 'Gradient Palettes',
+    description: 'Luminous violet-to-indigo gradient highlights on crisp ivory.',
+    colours: { primary: '#6366F1', secondary: '#EEF2FF', accent: '#EC4899', background: '#FAFAFF', surface: '#FFFFFF', headingText: '#18183A', bodyText: '#54567A', mutedText: '#7D7FA3', buttonBg: '#6366F1', buttonText: '#FFFFFF', linkColor: '#EC4899', hoverColor: '#4F46E5', border: '#E0E2F8', cardBg: '#FFFFFF', footerBg: '#F2F3FF', gradientEnabled: true, gradientDirection: '135deg', gradientFrom: '#6366F1', gradientTo: '#EC4899' }
   }
 ];
 
@@ -962,7 +1109,8 @@ export function normalizeCustomization(raw: any, spec?: ProjectSpecification): B
       ...rec.seo!,
       ...(c.seo || {}),
       keywords: Array.isArray(c.seo?.keywords) ? c.seo.keywords : rec.seo!.keywords
-    }
+    },
+    uxArchitecture: c.uxArchitecture || getDefaultUxArchitecture(spec?.category || 'Custom')
   };
 }
 
@@ -1017,6 +1165,12 @@ export function buildCssTokenMap(c: BuildexCustomization): Record<string, string
     '--border-color': col.border,
     '--card-bg': col.cardBg,
     '--footer-bg': col.footerBg || col.surface,
+    '--muted-color': col.mutedText || col.bodyText,
+    '--link-color': col.linkColor || col.primary,
+    '--hover-color': col.hoverColor || col.accent,
+    '--gradient-bg': col.gradientEnabled
+      ? `linear-gradient(${col.gradientDirection || '135deg'}, ${col.gradientFrom || col.primary}, ${col.gradientTo || col.accent})`
+      : 'none',
     // Aliases for generated app components
     '--color-primary': col.primary,
     '--color-secondary': col.secondary,
@@ -1032,6 +1186,7 @@ export function buildCssTokenMap(c: BuildexCustomization): Record<string, string
     '--color-footer': col.footerBg || col.surface,
     // Typography
     '--font-heading': `'${t.headingFont}', system-ui, sans-serif`,
+    '--font-display': `'${t.displayFont || t.headingFont}', system-ui, sans-serif`,
     '--font-subheading': `'${t.subheadingFont}', system-ui, sans-serif`,
     '--font-body': `'${t.bodyFont}', system-ui, sans-serif`,
     '--font-nav': `'${t.navFont}', system-ui, sans-serif`,

@@ -8,7 +8,14 @@ import {
 import { buildUniversalRouteRegistry } from '../shared/route-registry';
 import { matchSiteRoute } from '../src/site-kit/routeMatcher';
 import { buildSiteRuntimeData } from '../shared/site-runtime';
-import { getRecommendedCustomization, normalizeCustomization } from '../src/styles/tokens';
+import { getRecommendedCustomization, normalizeCustomization, COLOUR_PALETTES, FONT_OPTIONS, FONT_PAIRING_SUGGESTIONS } from '../src/styles/tokens';
+import {
+  UX_COMPONENT_CATEGORIES,
+  UX_COMPONENT_LIBRARY,
+  PREBUILT_UX_STRUCTURES,
+  getDefaultUxArchitecture,
+  generateAiUxSuggestion
+} from '../src/data/uxComponentLibrary';
 import { RequirementValidatorService } from '../server/services/requirement-validator.service';
 import { requestJson } from '../src/services/api';
 import { DEMO_CATEGORIES, DEMO_WEBSITES } from '../src/data/demoWebsites';
@@ -241,5 +248,52 @@ describe('BUILDEX 15 Visual Design Systems & Single-Source-of-Truth Runtime', ()
     expect(files['design-system.css']).toContain('Bento Grid');
     expect(files['colors.json']).toContain(sampleDemo.customization.colours.primary);
     expect(files['README.md']).not.toMatch(/VS Code|Visual Studio Code/i);
+  });
+
+  it('provides 18+ colour palettes, expanded MS Word + Google font library, and font pairings', () => {
+    expect(COLOUR_PALETTES.length).toBeGreaterThanOrEqual(18);
+    expect(FONT_OPTIONS.length).toBeGreaterThanOrEqual(50);
+    expect(FONT_PAIRING_SUGGESTIONS.length).toBeGreaterThanOrEqual(6);
+    const fontNames = new Set(FONT_OPTIONS.map((f) => f.name));
+    expect(fontNames.has('Calibri')).toBe(true);
+    expect(fontNames.has('Cambria')).toBe(true);
+    expect(fontNames.has('Georgia')).toBe(true);
+    expect(fontNames.has('Inter')).toBe(true);
+    expect(fontNames.has('JetBrains Mono')).toBe(true);
+  });
+
+  it('provides Visual UX Architect library (24 categories, 7 search bars, 13 prebuilt structures) and integrates into runtime/prompt/export', () => {
+    expect(UX_COMPONENT_CATEGORIES).toHaveLength(24);
+    expect(PREBUILT_UX_STRUCTURES).toHaveLength(13);
+    const searchItems = UX_COMPONENT_LIBRARY.filter((c) => c.category === 'Search Bars');
+    expect(searchItems.length).toBeGreaterThanOrEqual(7);
+
+    const cust = getRecommendedCustomization('Education', SAMPLE_LMS_SPEC);
+    const defaultUx = getDefaultUxArchitecture('Education');
+    expect(defaultUx.canvas.desktop.length).toBeGreaterThan(0);
+
+    const aiUx = generateAiUxSuggestion('Student portal with search, filter, and grade table', 'Education', cust.pages);
+    expect(aiUx.nodes.length).toBeGreaterThan(0);
+    expect(aiUx.notes.length).toBeGreaterThan(0);
+
+    cust.uxArchitecture = {
+      ...defaultUx,
+      canvas: { desktop: aiUx.nodes, tablet: aiUx.nodes, mobile: aiUx.nodes },
+      aiNotes: aiUx.notes
+    };
+    const runtime = buildSiteRuntimeData(SAMPLE_LMS_SPEC, cust);
+    expect(runtime.siteMeta.uxArchitecture?.canvas.desktop.length).toBe(aiUx.nodes.length);
+
+    const config = {
+      sourceType: 'description' as const,
+      rawDescription: 'Sprout LMS',
+      specification: SAMPLE_LMS_SPEC,
+      customization: cust
+    };
+    const prompt = generateBuildexAiPrompt(config);
+    expect(prompt).toContain('Visual UX Architecture');
+    const files = buildDesignSystemFiles(config);
+    const layoutJson = JSON.parse(files['layout-config.json']);
+    expect(layoutJson.uxArchitectureLayout?.activeNodes?.length).toBeGreaterThan(0);
   });
 });

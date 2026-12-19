@@ -18,6 +18,9 @@ import {
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
 import { Input, Textarea } from '../ui/Input';
+import { useAuth } from '../../context/AuthContext';
+import { isSupabaseConfigured } from '../../lib/supabase';
+import { SupabaseProjectService } from '../../services/supabaseProjects';
 import type { InputSourceType, UploadedInputFile, WebsiteCategory } from '../../types/buildex';
 
 export interface DescribeSubmitPayload {
@@ -62,6 +65,7 @@ export const StepDescribe: React.FC<StepDescribeProps> = ({
   const [referenceUrl, setReferenceUrl] = useState('');
   const [githubUrl, setGithubUrl] = useState('');
   const [githubToken, setGithubToken] = useState('');
+  const { user } = useAuth();
   const [files, setFiles] = useState<UploadedInputFile[]>([]);
 
   const [showOptional, setShowOptional] = useState(false);
@@ -119,12 +123,16 @@ export const StepDescribe: React.FC<StepDescribeProps> = ({
           reader.onerror = reject;
           reader.readAsDataURL(file);
         });
+        let uploadedPublicUrl: string | undefined;
+        if (isSupabaseConfigured && user && (file.type.startsWith('image/') || file.type.startsWith('video/'))) {
+          uploadedPublicUrl = (await SupabaseProjectService.uploadAsset(user.id, 'draft-uploads', file)) || undefined;
+        }
         out.push({
           name: file.name,
           mimeType: file.type || 'application/octet-stream',
           size: file.size,
           dataBase64,
-          previewUrl: file.type.startsWith('image/') ? dataBase64 : undefined
+          previewUrl: uploadedPublicUrl || (file.type.startsWith('image/') ? dataBase64 : undefined)
         });
       }
     }

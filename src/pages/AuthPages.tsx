@@ -14,6 +14,7 @@ import {
 import { BuildexLogo } from '../components/common/BuildexLogo';
 import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { getSupabaseClient } from '../lib/supabase';
 import { BuildexApi } from '../services/api';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
@@ -44,7 +45,7 @@ const GitHubIcon = () => (
 type ForgotStep = 'email' | 'otp' | 'new-password' | 'done';
 
 export const AuthPages: React.FC<AuthPagesProps> = ({ mode, onNavigate, onAuthSuccess }) => {
-  const { login, register, refreshUser } = useAuth();
+  const { login, register, signInWithOAuth, isSupabaseAuth, refreshUser } = useAuth();
   const { notify } = useToast();
 
   const [name, setName] = useState('');
@@ -137,9 +138,17 @@ export const AuthPages: React.FC<AuthPagesProps> = ({ mode, onNavigate, onAuthSu
     }
   };
 
-  const handleOAuthClick = (provider: 'google' | 'github') => {
+  const handleOAuthClick = async (provider: 'google' | 'github') => {
     setError(null);
     setInfoMsg(null);
+    if (isSupabaseAuth) {
+      try {
+        await signInWithOAuth(provider);
+      } catch (err: any) {
+        setError(err.message || `Could not start ${provider} sign-in.`);
+      }
+      return;
+    }
     const configured = provider === 'google' ? providers.oauth.google : providers.oauth.github;
     if (!configured) {
       const envVars =
@@ -151,7 +160,7 @@ export const AuthPages: React.FC<AuthPagesProps> = ({ mode, onNavigate, onAuthSu
       );
       return;
     }
-    window.location.href = `/api/auth/oauth/${provider}`;
+    await signInWithOAuth(provider);
   };
 
   const handleOtpInputChange = (index: number, value: string) => {
@@ -191,6 +200,15 @@ export const AuthPages: React.FC<AuthPagesProps> = ({ mode, onNavigate, onAuthSu
     }
     setLoading(true);
     try {
+      const sb = getSupabaseClient();
+      if (sb) {
+        const { error: resetErr } = await sb.auth.resetPasswordForEmail(email.trim(), {
+          redirectTo: `${window.location.origin}/reset-password`
+        });
+        if (resetErr) throw new Error(resetErr.message);
+        setInfoMsg('Password recovery email sent via Supabase Auth. Check your inbox or spam folder for the reset link.');
+        return;
+      }
       const res = await BuildexApi.forgotPassword(email.trim());
       setOtpExpirySeconds(res.expiresInSeconds || 300);
       setResendCooldown(res.resendCooldownSeconds || 60);
@@ -304,6 +322,15 @@ export const AuthPages: React.FC<AuthPagesProps> = ({ mode, onNavigate, onAuthSu
         );
         finishAuthRedirect();
       } else if (mode === 'reset-password') {
+        const sb = getSupabaseClient();
+        if (sb && !resetToken.trim()) {
+          const { error: upErr } = await sb.auth.updateUser({ password });
+          if (upErr) throw new Error(upErr.message);
+          setInfoMsg('Password updated successfully via Supabase Auth.');
+          setPassword('');
+          setConfirmPassword('');
+          return;
+        }
         const res = await BuildexApi.resetPassword(resetToken.trim(), password, confirmPassword);
         setInfoMsg(res.message);
         setPassword('');

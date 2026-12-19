@@ -84,9 +84,20 @@ export function buildDesignSystemFiles(config: BuildexProjectConfig): Record<str
       footerBackground: col.footerBg || col.surface,
       headingText: col.headingText,
       bodyText: col.bodyText,
+      mutedText: col.mutedText || col.bodyText,
+      linkColor: col.linkColor || col.primary,
+      hoverColor: col.hoverColor || col.accent,
       buttonBackground: col.buttonBg,
       buttonText: col.buttonText,
-      border: col.border
+      border: col.border,
+      gradient: col.gradientEnabled
+        ? {
+            enabled: true,
+            direction: col.gradientDirection || '135deg',
+            from: col.gradientFrom || col.primary,
+            to: col.gradientTo || col.accent
+          }
+        : { enabled: false }
     },
     contrastChecks: {
       headingOnSurface: buildContrastRatio(col.headingText, col.surface),
@@ -102,6 +113,7 @@ export function buildDesignSystemFiles(config: BuildexProjectConfig): Record<str
     googleFontsUrl,
     families: {
       heading: tp.headingFont,
+      display: tp.displayFont || tp.headingFont,
       subheading: tp.subheadingFont,
       body: tp.bodyFont,
       navigation: tp.navFont,
@@ -290,6 +302,7 @@ export function buildDesignSystemFiles(config: BuildexProjectConfig): Record<str
     },
     pageControls: c.ux.groups?.page || {},
     advancedControls: c.ux.groups?.advanced || {},
+    uxArchitecture: c.uxArchitecture || { layoutMode: 'standard', nodes: [] },
     enabledFeatures: (c.features || []).filter((f) => f.enabled).map((f) => ({ name: f.name, category: f.category }))
   };
 
@@ -315,6 +328,23 @@ export function buildDesignSystemFiles(config: BuildexProjectConfig): Record<str
       contentAlignment: ui.contentAlignment || tp.alignment,
       imagePresentation: ui.imagePresentation
     },
+    uxArchitectureLayout: c.uxArchitecture
+      ? {
+          activeViewport: c.uxArchitecture.activeViewport,
+          snapToGrid: c.uxArchitecture.snapToGrid,
+          activeNodes: (c.uxArchitecture.canvas?.desktop || [])
+            .filter((n) => n.props.visible !== false)
+            .map((n) => ({
+              id: n.id,
+              componentId: n.componentId,
+              label: n.label,
+              variant: n.variant,
+              width: n.props.width || 'full',
+              alignment: n.props.alignment || 'left',
+              clickAction: n.props.clickAction || 'navigate'
+            }))
+        }
+      : undefined,
     pages: (c.pages || [])
       .filter((p) => p.enabled)
       .map((p) => ({

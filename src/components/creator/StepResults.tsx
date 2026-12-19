@@ -23,7 +23,10 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { BuildexApi } from '../../services/api';
+import { SupabaseProjectService } from '../../services/supabaseProjects';
+import { isSupabaseConfigured } from '../../lib/supabase';
 import { useToast } from '../../context/ToastContext';
+import { LiveDesignPreview } from './LiveDesignPreview';
 import { getDesignSystemKey, getDesignSystemMeta } from '../../../shared/design-systems';
 import { generateBuildexAiPrompt, buildContrastRatio } from '../../../shared/prompt-generator';
 import { buildDesignSystemFiles, listDesignSystemFileMeta, buildDesignSystemFolderName } from '../../../shared/design-system-export';
@@ -148,11 +151,14 @@ export const StepResults: React.FC<StepResultsProps> = ({
     const nextVariant = promptVariant + 1;
     setRegeneratingPrompt(true);
     try {
-      if (projectId) {
+      let nextPrompt = generateBuildexAiPrompt(fullConfig, { variant: nextVariant });
+      if (projectId && !isSupabaseConfigured) {
         const res = await BuildexApi.generateAiPrompt(projectId, { config: fullConfig, variant: nextVariant });
-        setPromptText(res.prompt);
-      } else {
-        setPromptText(generateBuildexAiPrompt(fullConfig, { variant: nextVariant }));
+        nextPrompt = res.prompt;
+      }
+      setPromptText(nextPrompt);
+      if (projectId && isSupabaseConfigured) {
+        SupabaseProjectService.saveGeneratedPrompt(projectId, nextPrompt).catch(() => {});
       }
       setPromptVariant(nextVariant);
       notify('Personalized AI prompt regenerated.', 'success');
@@ -181,6 +187,12 @@ export const StepResults: React.FC<StepResultsProps> = ({
       });
       triggerDownload(res.blobUrl, res.filename);
       setZipComplete(`${res.filename} (${res.fileCount} design-system files · ${Math.max(1, Math.round(res.byteLength / 1024))} KB)`);
+      if (isSupabaseConfigured && projectId) {
+        SupabaseProjectService.recordDesignSystemExport(projectId, res.filename, {
+          fileCount: res.fileCount,
+          byteLength: res.byteLength
+        }).catch(() => {});
+      }
       notify('Design System ZIP downloaded!', 'success');
     } catch (err: any) {
       notify(err.message || 'Design System ZIP export failed.', 'error');
@@ -328,59 +340,69 @@ export const StepResults: React.FC<StepResultsProps> = ({
               <Button size="xs" variant="outline" onClick={() => setPreviewKey((k) => k + 1)} leftIcon={<RefreshCw className="w-3.5 h-3.5" />}>
                 Reload
               </Button>
-              <a
-                href={previewUrl}
-                target="_blank"
-                rel="noreferrer"
-                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-[#E8E7ED] bg-white text-[11px] font-semibold text-[#182238] hover:border-[#8B7CF6] transition"
-              >
-                <ExternalLink className="w-3.5 h-3.5 text-[#8B7CF6]" />
-                <span>Full Tab</span>
-              </a>
-            </div>
-          </div>
-
-          {enabledPages.length > 0 && (
-            <div className="px-4 py-2.5 border-b border-[#E8E7ED] bg-white flex flex-wrap items-center gap-1.5">
-              <span className="text-[11px] font-bold text-[#657087] flex items-center gap-1 mr-1">
-                <Layers className="w-3.5 h-3.5 text-[#8B7CF6]" />
-                Page Explorer:
-              </span>
-              {enabledPages.map((pg) => (
-                <button
-                  key={pg.slug}
-                  type="button"
-                  onClick={() => navigatePreviewRoute(pg.slug)}
-                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${
-                    activeRoute === pg.slug
-                      ? 'bg-[#182238] text-white border-[#182238]'
-                      : 'bg-[#F8F7F4] text-[#182238] border-[#E8E7ED] hover:border-[#8B7CF6]'
-                  }`}
+              {!isSupabaseConfigured && (
+                <a
+                  href={previewUrl}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-[#E8E7ED] bg-white text-[11px] font-semibold text-[#182238] hover:border-[#8B7CF6] transition"
                 >
-                  {pg.name}
-                </button>
-              ))}
-            </div>
-          )}
-
-          <div className="p-4 bg-[#F1EFFA]/45 flex justify-center overflow-auto">
-            <div
-              className="bg-white border border-[#E8E7ED] rounded-2xl overflow-hidden shadow-md transition-all duration-200"
-              style={{
-                width: viewport === 'desktop' ? '100%' : viewport === 'tablet' ? 768 : 390,
-                height: 540,
-                maxWidth: '100%'
-              }}
-            >
-              <iframe
-                key={previewKey}
-                ref={iframeRef}
-                src={previewUrl}
-                title="Live Application Preview"
-                className="w-full h-full border-none"
-              />
+                  <ExternalLink className="w-3.5 h-3.5 text-[#8B7CF6]" />
+                  <span>Full Tab</span>
+                </a>
+              )}
             </div>
           </div>
+
+          {isSupabaseConfigured ? (
+            <div className="p-3 bg-[#F1EFFA]/35">
+              <LiveDesignPreview key={previewKey} spec={spec} customization={c} />
+            </div>
+          ) : (
+            <>
+              {enabledPages.length > 0 && (
+                <div className="px-4 py-2.5 border-b border-[#E8E7ED] bg-white flex flex-wrap items-center gap-1.5">
+                  <span className="text-[11px] font-bold text-[#657087] flex items-center gap-1 mr-1">
+                    <Layers className="w-3.5 h-3.5 text-[#8B7CF6]" />
+                    Page Explorer:
+                  </span>
+                  {enabledPages.map((pg) => (
+                    <button
+                      key={pg.slug}
+                      type="button"
+                      onClick={() => navigatePreviewRoute(pg.slug)}
+                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${
+                        activeRoute === pg.slug
+                          ? 'bg-[#182238] text-white border-[#182238]'
+                          : 'bg-[#F8F7F4] text-[#182238] border-[#E8E7ED] hover:border-[#8B7CF6]'
+                      }`}
+                    >
+                      {pg.name}
+                    </button>
+                  ))}
+                </div>
+              )}
+
+              <div className="p-4 bg-[#F1EFFA]/45 flex justify-center overflow-auto">
+                <div
+                  className="bg-white border border-[#E8E7ED] rounded-2xl overflow-hidden shadow-md transition-all duration-200"
+                  style={{
+                    width: viewport === 'desktop' ? '100%' : viewport === 'tablet' ? 768 : 390,
+                    height: 540,
+                    maxWidth: '100%'
+                  }}
+                >
+                  <iframe
+                    key={previewKey}
+                    ref={iframeRef}
+                    src={previewUrl}
+                    title="Live Application Preview"
+                    className="w-full h-full border-none"
+                  />
+                </div>
+              </div>
+            </>
+          )}
         </Card>
       )}
 

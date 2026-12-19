@@ -157,8 +157,10 @@ export class GenerationValidationPipeline {
         const specPath = m[1];
         if (!specPath.startsWith('.')) continue;
         const baseDir = path.posix.dirname(p);
-        const targetBase = path.posix.normalize(path.posix.join(baseDir, specPath));
+        const rawTarget = path.posix.normalize(path.posix.join(baseDir, specPath));
+        const targetBase = rawTarget.replace(/\.(jsx?|tsx?)$/, '');
         const candidates = [
+          rawTarget,
           targetBase,
           `${targetBase}.ts`,
           `${targetBase}.tsx`,

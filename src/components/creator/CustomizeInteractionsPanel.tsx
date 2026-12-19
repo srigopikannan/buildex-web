@@ -1,12 +1,28 @@
 import React, { useState } from 'react';
-import { CheckCircle2 } from 'lucide-react';
+import { CheckCircle2, Layers, Sparkles, Maximize2 } from 'lucide-react';
 import { Badge } from '../ui/Badge';
-import type { InteractionGroupsConfig, UXInteractionsConfig } from '../../types/buildex';
+import { Button } from '../ui/Button';
+import { VisualUxArchitect } from './VisualUxArchitect';
+import type {
+  ColourSystemConfig,
+  InteractionGroupsConfig,
+  UIDesignConfig,
+  UXInteractionsConfig,
+  UxArchitectureConfig,
+  WebsiteCategory,
+  WebsitePageItem
+} from '../../types/buildex';
 
 interface CustomizeInteractionsPanelProps {
   ux: UXInteractionsConfig;
   defaultGroups: InteractionGroupsConfig;
   onChange: (nextUx: UXInteractionsConfig) => void;
+  category?: WebsiteCategory;
+  pages?: WebsitePageItem[];
+  uiDesign?: UIDesignConfig;
+  colours?: ColourSystemConfig;
+  uxArchitecture?: UxArchitectureConfig;
+  onChangeUxArchitecture?: (next: UxArchitectureConfig) => void;
 }
 
 const INTERACTION_SECTIONS: Array<{
@@ -101,9 +117,16 @@ const INTERACTION_SECTIONS: Array<{
 export const CustomizeInteractionsPanel: React.FC<CustomizeInteractionsPanelProps> = ({
   ux,
   defaultGroups,
-  onChange
+  onChange,
+  category = 'Custom',
+  pages = [],
+  uiDesign,
+  colours,
+  uxArchitecture,
+  onChangeUxArchitecture
 }) => {
   const [openGroup, setOpenGroup] = useState<keyof InteractionGroupsConfig | 'all'>('all');
+  const [architectOpen, setArchitectOpen] = useState(false);
   const groups: InteractionGroupsConfig = ux.groups || defaultGroups;
 
   const toggleGroupItem = (group: keyof InteractionGroupsConfig, key: string, topFlag?: keyof UXInteractionsConfig) => {
@@ -128,6 +151,47 @@ export const CustomizeInteractionsPanel: React.FC<CustomizeInteractionsPanelProp
 
   return (
     <div className="space-y-4">
+      {/* Visual UX Architect Studio Launcher (strictly inside UX Interactions) */}
+      {onChangeUxArchitecture && (
+        <div className="p-4 rounded-2xl bg-gradient-to-br from-[#F1EFFA] via-white to-[#EEF4FD] border border-[#D8D0FA] flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div className="space-y-1">
+            <div className="flex items-center gap-2">
+              <span className="w-7 h-7 rounded-lg bg-[#8B7CF6] text-white flex items-center justify-center">
+                <Layers className="w-4 h-4" />
+              </span>
+              <span className="text-sm font-bold text-[#182238]">Visual UX Architect</span>
+              <Badge tone="lavender">
+                {uxArchitecture?.canvas?.desktop?.length || 0} UX blocks
+              </Badge>
+            </div>
+            <p className="text-xs text-[#657087]">
+              Design your interactive page structure with 24 component categories, 13 prebuilt UX flows, responsive Desktop/Tablet/Mobile canvas, and AI-assisted UX layout.
+            </p>
+          </div>
+          <Button
+            size="sm"
+            onClick={() => setArchitectOpen(true)}
+            leftIcon={<Maximize2 className="w-3.5 h-3.5" />}
+            className="shrink-0"
+          >
+            Open UX Architect
+          </Button>
+        </div>
+      )}
+
+      {architectOpen && onChangeUxArchitecture && uiDesign && colours && (
+        <VisualUxArchitect
+          open={architectOpen}
+          category={category}
+          pages={pages}
+          uxArchitecture={uxArchitecture}
+          uiDesign={uiDesign}
+          colours={colours}
+          onChange={onChangeUxArchitecture}
+          onClose={() => setArchitectOpen(false)}
+        />
+      )}
+
       <div className="p-3 rounded-2xl bg-[#EBF8F3] border border-[#BEEAD8] text-[#1D7F5D] text-xs flex items-center gap-2">
         <CheckCircle2 className="w-4 h-4 shrink-0" />
         <span>

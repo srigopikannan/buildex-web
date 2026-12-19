@@ -51,6 +51,7 @@ export interface TypographyConfig {
   bodyFont: string;
   navFont: string;
   buttonFont: string;
+  displayFont?: string;
   labelFont: string;
   captionFont: string;
   headingSize: number;
@@ -73,11 +74,58 @@ export interface ColourSystemConfig {
   surface: string;
   headingText: string;
   bodyText: string;
+  mutedText?: string;
   buttonBg: string;
   buttonText: string;
+  linkColor?: string;
+  hoverColor?: string;
   border: string;
   cardBg: string;
   footerBg?: string;
+  gradientEnabled?: boolean;
+  gradientDirection?: string;
+  gradientFrom?: string;
+  gradientTo?: string;
+}
+
+export interface UxCanvasNode {
+  id: string;
+  componentId: string;
+  category: string;
+  variant: string;
+  label: string;
+  locked?: boolean;
+  props: {
+    width?: 'full' | '2/3' | '1/2' | '1/3' | 'auto';
+    height?: 'compact' | 'standard' | 'tall';
+    columns?: 1 | 2 | 3 | 4;
+    alignment?: 'left' | 'center' | 'right';
+    padding?: 'compact' | 'balanced' | 'spacious';
+    margin?: 'none' | 'sm' | 'md' | 'lg';
+    visible?: boolean;
+    clickAction?: 'navigate' | 'open-modal' | 'scroll' | 'submit' | 'filter' | 'toggle';
+    destination?: string;
+    interactionState?: 'default' | 'hover-elevated' | 'active-pill' | 'loading-capable';
+    navigationType?: 'horizontal' | 'centered' | 'sidebar' | 'drawer' | 'tabs';
+    dropdownBehavior?: 'hover' | 'click' | 'mega-menu' | 'none';
+    fields?: string[];
+    validationBehavior?: 'live' | 'on-submit' | 'inline-strict';
+    submitAction?: 'toast' | 'redirect' | 'api-post';
+    responsiveBehavior?: 'stack-mobile' | 'scroll-x' | 'collapse-drawer' | 'hide-mobile';
+  };
+}
+
+export interface UxArchitectureConfig {
+  enabled: boolean;
+  snapToGrid: boolean;
+  showGuides: boolean;
+  activeViewport: 'desktop' | 'tablet' | 'mobile';
+  canvas: {
+    desktop: UxCanvasNode[];
+    tablet: UxCanvasNode[];
+    mobile: UxCanvasNode[];
+  };
+  aiNotes?: string[];
 }
 
 export interface UIDesignConfig {
@@ -293,6 +341,7 @@ export interface BuildexCustomization {
   pages: WebsitePageItem[];
   features?: WebsiteFeatureItem[];
   seo?: SeoConfig;
+  uxArchitecture?: UxArchitectureConfig;
 }
 
 export interface BuildexProjectConfig {

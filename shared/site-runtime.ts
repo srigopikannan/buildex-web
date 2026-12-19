@@ -240,6 +240,7 @@ export function buildSiteRuntimeData(
         parallax: c.animations.parallax,
         direction: c.animations.direction
       },
+      uxArchitecture: c.uxArchitecture,
       seo: {
         siteTitle: clean(c.seo?.siteTitle || brand),
         metaDescription: clean(c.seo?.metaDescription || purpose),

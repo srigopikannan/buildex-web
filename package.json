@@ -17,6 +17,7 @@
     "test:visual": "node tests/e2e-visual-parity.mjs"
   },
   "dependencies": {
+    "@supabase/supabase-js": "^2.120.1",
     "@types/nodemailer": "^8.0.2",
     "cors": "^2.8.5",
     "dotenv": "^16.4.7",

@@ -33,6 +33,7 @@ export function buildDesignGoogleFontsUrl(config: BuildexProjectConfig): string 
     new Set(
       [
         tp.headingFont,
+        tp.displayFont || tp.headingFont,
         tp.subheadingFont,
         tp.bodyFont,
         tp.navFont,
@@ -208,6 +209,7 @@ export function generateBuildexAiPrompt(
     `## 7. Typography Configuration`,
     `- **Google Fonts URL:** ${buildDesignGoogleFontsUrl(config)}`,
     `- **Heading Font:** \`${tp.headingFont}\` (${tp.headingSize}px, weight ${tp.headingWeight})`,
+    `- **Display / Title Font:** \`${tp.displayFont || tp.headingFont}\``,
     `- **Subheading Font:** \`${tp.subheadingFont}\``,
     `- **Body Font:** \`${tp.bodyFont}\` (${tp.bodySize}px, weight ${tp.bodyWeight}, line-height ${tp.lineHeight}, letter-spacing ${tp.letterSpacing}em)`,
     `- **Navigation Font:** \`${tp.navFont}\``,
@@ -228,6 +230,10 @@ export function generateBuildexAiPrompt(
     `- **Heading Text:** \`${col.headingText}\`${headingContrast ? ` (vs Surface contrast: ${headingContrast}:1)` : ''}`,
     `- **Body Text:** \`${col.bodyText}\`${bodyContrast ? ` (vs Background contrast: ${bodyContrast}:1)` : ''}`,
     `- **Button Background / Text:** \`${col.buttonBg}\` / \`${col.buttonText}\`${btnContrast ? ` (contrast: ${btnContrast}:1)` : ''}`,
+    `- **Muted / Link / Hover:** \`${col.mutedText || col.bodyText}\` / \`${col.linkColor || col.primary}\` / \`${col.hoverColor || col.accent}\``,
+    ...(col.gradientEnabled
+      ? [`- **Gradient:** \`linear-gradient(${col.gradientDirection || '135deg'}, ${col.gradientFrom || col.primary}, ${col.gradientTo || col.accent})\``]
+      : []),
     `- **Border:** \`${col.border}\``,
     '',
     `## 9. UX Interactions`,
@@ -238,6 +244,17 @@ export function generateBuildexAiPrompt(
     ...(formInteractions.length ? [`- **Forms:** ${formInteractions.join(', ')}`] : []),
     ...(pageInteractions.length ? [`- **Page Controls:** ${pageInteractions.join(', ')}`] : []),
     ...(advancedInteractions.length ? [`- **Advanced:** ${advancedInteractions.join(', ')}`] : []),
+    ...(c.uxArchitecture?.canvas?.desktop?.length
+      ? [
+          `- **Visual UX Architecture (${c.uxArchitecture.canvas.desktop.filter((n) => n.props.visible !== false).length} active UX blocks):**`,
+          ...c.uxArchitecture.canvas.desktop
+            .filter((n) => n.props.visible !== false)
+            .map(
+              (n, idx) =>
+                `  ${idx + 1}. **${n.label}** (\`${n.componentId}\` · ${n.category} · variant: \`${n.variant}\` · width: ${n.props.width || 'full'} · align: ${n.props.alignment || 'left'}${n.props.clickAction ? ` · action: ${n.props.clickAction}` : ''}${n.props.responsiveBehavior ? ` · responsive: ${n.props.responsiveBehavior}` : ''})`
+            )
+        ]
+      : []),
     '',
     `## 10. Animations & Motion System`,
     `- **Intensity:** ${anim.intensity}`,

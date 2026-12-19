@@ -1,6 +1,7 @@
 import { Request, Response, NextFunction } from 'express';
 import { LOCAL_WORKSPACE_USER_ID } from '../db/client.js';
 import { UserRepo } from '../db/repositories/user.repo.js';
+import { getSupabaseUserClient, isServerSupabaseConfigured } from '../lib/supabase.js';
 
 export const SESSION_COOKIE_NAME = 'buildex_session';
 
@@ -19,13 +20,13 @@ export function parseCookies(req: Request): Record<string, string> {
 }
 
 export function extractRawSessionToken(req: Request): string | undefined {
-  const cookies = parseCookies(req);
-  if (cookies[SESSION_COOKIE_NAME]) {
-    return cookies[SESSION_COOKIE_NAME];
-  }
   const auth = req.headers.authorization;
   if (auth && auth.startsWith('Bearer ')) {
     return auth.slice(7).trim();
+  }
+  const cookies = parseCookies(req);
+  if (cookies[SESSION_COOKIE_NAME]) {
+    return cookies[SESSION_COOKIE_NAME];
   }
   return undefined;
 }
@@ -39,11 +40,32 @@ export function resolveRequestUserId(req: Request): string {
   return LOCAL_WORKSPACE_USER_ID;
 }
 
-export function requireAuthenticatedUser(req: Request, res: Response, next: NextFunction) {
+export async function requireAuthenticatedUser(req: Request, res: Response, next: NextFunction) {
   const rawToken = extractRawSessionToken(req);
   if (!rawToken) {
     return res.status(401).json({ error: 'Authentication required. Please sign in.' });
   }
+
+  // 1. Check Supabase Auth JWT first when Supabase is configured (survives serverless restarts!)
+  if (isServerSupabaseConfigured) {
+    try {
+      const sb = getSupabaseUserClient();
+      if (sb) {
+        const { data, error } = await sb.auth.getUser(rawToken);
+        if (!error && data?.user) {
+          (req as any).authUserId = data.user.id;
+          (req as any).authSessionId = 'supabase';
+          (req as any).supabaseUser = data.user;
+          (req as any).supabaseAccessToken = rawToken;
+          return next();
+        }
+      }
+    } catch {
+      // fall through to local session check if not a Supabase JWT
+    }
+  }
+
+  // 2. Fallback to local SQLite session (local development / CI tests without Supabase)
   const session = UserRepo.findSession(rawToken);
   if (!session) {
     return res.status(401).json({ error: 'Your session expired or is invalid. Please sign in again.' });
@@ -60,12 +82,11 @@ export function createRateLimiter(options: { windowMs: number; maxRequests: numb
     const ip = req.ip || req.socket.remoteAddress || 'unknown';
     const key = `${options.keyPrefix}:${ip}`;
     const now = Date.now();
-    const cutoff = now - options.windowMs;
-    const recent = (hits.get(key) || []).filter(ts => ts > cutoff);
+    const recent = (hits.get(key) || []).filter(ts => now - ts < options.windowMs);
 
     if (recent.length >= options.maxRequests) {
       return res.status(429).json({
-        error: 'Too many requests. Please wait briefly before trying again.'
+        error: 'Too many requests. Please wait a moment and try again.'
       });
     }
 
@@ -76,9 +97,9 @@ export function createRateLimiter(options: { windowMs: number; maxRequests: numb
 }
 
 export function errorHandler(err: any, _req: Request, res: Response, _next: NextFunction) {
-  console.error('[BUILDEX API Error]', err);
-  const status = typeof err?.status === 'number' ? err.status : 500;
+  console.error('[BUILDEX Error]', err?.message || err);
+  const status = err?.statusCode || 500;
   res.status(status).json({
-    error: err?.message || 'Unexpected server error'
+    error: err?.message || 'An unexpected server error occurred.'
   });
 }

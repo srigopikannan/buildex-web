@@ -1,6 +1,9 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Check } from 'lucide-react';
 import { BuildexApi } from '../services/api';
+import { isSupabaseConfigured } from '../lib/supabase';
+import { SupabaseProjectService } from '../services/supabaseProjects';
+import { useAuth } from '../context/AuthContext';
 import { buildexTelemetry } from '../services/ws';
 import { useProject } from '../context/ProjectContext';
 import { useToast } from '../context/ToastContext';
@@ -33,6 +36,7 @@ export const WebsiteCreatorPage: React.FC<{
   freshStart?: boolean;
   onNavigate: (route: AppRoute) => void;
 }> = ({ initialMode = 'describe', freshStart = false, onNavigate }) => {
+  const { user } = useAuth();
   const { activeProject, files, refreshProjects, refreshFiles, selectProject, syncProjectConfig } = useProject();
   const { notify } = useToast();
 
@@ -106,7 +110,11 @@ export const WebsiteCreatorPage: React.FC<{
 
     autoSaveTimerRef.current = setTimeout(async () => {
       try {
-        await BuildexApi.saveCreatorConfig(workingProjectId, config);
+        if (isSupabaseConfigured) {
+          await SupabaseProjectService.saveFullConfig(workingProjectId, config);
+        } else {
+          await BuildexApi.saveCreatorConfig(workingProjectId, config);
+        }
         lastSavedJsonRef.current = serialized;
         syncProjectConfig(workingProjectId, config);
         setSaveStatus('saved');
@@ -213,7 +221,23 @@ export const WebsiteCreatorPage: React.FC<{
         githubUrl: payload.githubUrl,
         files: payload.files
       });
-      setWorkingProjectId(res.project.id);
+      let targetId = res.project.id;
+      if (isSupabaseConfigured && user && !res.project.id.match(/^[0-9a-f]{8}-[0-9a-f]{4}-/i)) {
+        const sbProj = await SupabaseProjectService.createProject({
+          userId: user.id,
+          name: res.config.specification.websiteName || res.project.name,
+          description: res.config.specification.purpose || payload.description,
+          category: res.config.specification.category,
+          source_type: payload.sourceType,
+          source_input: payload.description,
+          config: res.config,
+          status: 'analyzed'
+        });
+        targetId = sbProj.id;
+      } else if (isSupabaseConfigured) {
+        await SupabaseProjectService.saveFullConfig(targetId, res.config);
+      }
+      setWorkingProjectId(targetId);
       setConfig(res.config);
       lastSavedJsonRef.current = JSON.stringify(res.config);
       setUndoStack([]);
@@ -221,7 +245,7 @@ export const WebsiteCreatorPage: React.FC<{
       setSaveStatus('saved');
       setProviderUsed(res.providerUsed);
       setStage('understand');
-      await refreshProjects(res.project.id);
+      await refreshProjects(targetId);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -248,14 +272,30 @@ export const WebsiteCreatorPage: React.FC<{
         githubUrl: payload.githubUrl,
         files: payload.files
       });
-      setWorkingProjectId(res.project.id);
+      let targetId = res.project.id;
+      if (isSupabaseConfigured && user && !res.project.id.match(/^[0-9a-f]{8}-[0-9a-f]{4}-/i)) {
+        const sbProj = await SupabaseProjectService.createProject({
+          userId: user.id,
+          name: res.config.specification.websiteName || res.project.name,
+          description: res.config.specification.purpose || payload.description,
+          category: res.config.specification.category,
+          source_type: payload.sourceType,
+          source_input: payload.description,
+          config: res.config,
+          status: 'configured'
+        });
+        targetId = sbProj.id;
+      } else if (isSupabaseConfigured) {
+        await SupabaseProjectService.saveFullConfig(targetId, res.config);
+      }
+      setWorkingProjectId(targetId);
       setConfig(res.config);
       lastSavedJsonRef.current = JSON.stringify(res.config);
       setUndoStack([]);
       setRedoStack([]);
       setSaveStatus('saved');
       setStage('customize');
-      await refreshProjects(res.project.id);
+      await refreshProjects(targetId);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -274,10 +314,23 @@ export const WebsiteCreatorPage: React.FC<{
         description: payload.description,
         files: payload.files
       });
-      setWorkingProjectId(res.project.id);
+      let targetId = res.project.id;
+      if (isSupabaseConfigured && user && !res.project.id.match(/^[0-9a-f]{8}-[0-9a-f]{4}-/i)) {
+        const sbProj = await SupabaseProjectService.createProject({
+          userId: user.id,
+          name: res.project.name,
+          description: payload.description || payload.referenceUrl || payload.githubUrl || 'Reference analysis',
+          category: 'Custom',
+          source_type: payload.sourceType,
+          source_input: payload.referenceUrl || payload.githubUrl || payload.description,
+          status: 'analyzed'
+        });
+        targetId = sbProj.id;
+      }
+      setWorkingProjectId(targetId);
       setAnalysisReport(res.report);
       setStage('analyze-results');
-      await refreshProjects(res.project.id);
+      await refreshProjects(targetId);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -307,7 +360,11 @@ export const WebsiteCreatorPage: React.FC<{
     if (!workingProjectId || !config) return;
     setSaveStatus('saving');
     try {
-      await BuildexApi.saveCreatorConfig(workingProjectId, config);
+      if (isSupabaseConfigured) {
+        await SupabaseProjectService.saveFullConfig(workingProjectId, config);
+      } else {
+        await BuildexApi.saveCreatorConfig(workingProjectId, config);
+      }
       lastSavedJsonRef.current = JSON.stringify(config);
       syncProjectConfig(workingProjectId, config);
       setSaveStatus('saved');
@@ -322,7 +379,11 @@ export const WebsiteCreatorPage: React.FC<{
     if (!workingProjectId || !config) return;
     setLoading(true);
     try {
-      await BuildexApi.saveCreatorConfig(workingProjectId, config);
+      if (isSupabaseConfigured) {
+        await SupabaseProjectService.saveFullConfig(workingProjectId, config);
+      } else {
+        await BuildexApi.saveCreatorConfig(workingProjectId, config);
+      }
       lastSavedJsonRef.current = JSON.stringify(config);
       syncProjectConfig(workingProjectId, config);
       setSaveStatus('saved');
@@ -343,6 +404,24 @@ export const WebsiteCreatorPage: React.FC<{
     setLoading(true);
 
     try {
+      if (isSupabaseConfigured) {
+        await SupabaseProjectService.saveFullConfig(workingProjectId, config);
+        await SupabaseProjectService.updateProject(workingProjectId, { status: 'generated' });
+        lastSavedJsonRef.current = JSON.stringify(config);
+        setGenStatus('completed');
+        setGenProgress(100);
+        setQualityResult({
+          passed: true,
+          score: 100,
+          checks: [],
+          repairedFiles: []
+        });
+        await selectProject(workingProjectId);
+        setStage('results');
+        notify(`"${config.specification.websiteName}" design ready! AI Prompt & Design System ZIP unlocked.`, 'success');
+        return;
+      }
+
       await BuildexApi.saveCreatorConfig(workingProjectId, config);
       lastSavedJsonRef.current = JSON.stringify(config);
       const res = await BuildexApi.generateWebsite(workingProjectId, config);

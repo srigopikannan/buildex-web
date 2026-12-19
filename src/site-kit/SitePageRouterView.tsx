@@ -18,7 +18,8 @@ import type {
   SiteCopyLocale,
   SiteFeatureRef,
   SiteMetaConfig,
-  SiteRouteItem
+  SiteRouteItem,
+  SiteUxCanvasNode
 } from './types';
 
 export interface SitePageRouterViewProps {
@@ -772,6 +773,104 @@ export function SitePageRouterView({
               ))}
             </div>
           )}
+        </section>
+      )}
+
+      {activeRoute === homeSlug && Array.isArray(siteMeta.uxArchitecture?.canvas?.desktop) && siteMeta.uxArchitecture.canvas.desktop.some((n: SiteUxCanvasNode) => n.props.visible !== false) && (
+        <section className="space-y-4" aria-label="UX Architecture Flow">
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-bold" style={{ color: 'var(--heading-color)' }}>
+              UX Architecture &amp; Interactive Flows
+            </h2>
+            <span
+              className="bx-badge px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
+              style={{ backgroundColor: 'var(--secondary-color)', color: 'var(--primary-color)' }}
+            >
+              {siteMeta.uxArchitecture.canvas.desktop.filter((n: SiteUxCanvasNode) => n.props.visible !== false).length} Active UX Blocks
+            </span>
+          </div>
+          <div className="grid grid-cols-12 gap-4">
+            {siteMeta.uxArchitecture.canvas.desktop
+              .filter((n: SiteUxCanvasNode) => n.props.visible !== false && !n.componentId.includes('header') && !n.componentId.includes('footer') && !n.componentId.includes('hero'))
+              .map((node: SiteUxCanvasNode) => {
+                const colSpanClass =
+                  node.props.width === '1/3'
+                    ? 'col-span-12 md:col-span-4'
+                    : node.props.width === '1/2'
+                    ? 'col-span-12 md:col-span-6'
+                    : node.props.width === '2/3'
+                    ? 'col-span-12 md:col-span-8'
+                    : 'col-span-12';
+                const alignClass =
+                  node.props.alignment === 'center'
+                    ? 'text-center items-center'
+                    : node.props.alignment === 'right'
+                    ? 'text-right items-end'
+                    : 'text-left items-start';
+                const padClass =
+                  node.props.padding === 'compact' ? 'p-3' : node.props.padding === 'spacious' ? 'p-6' : 'p-4';
+                return (
+                  <article
+                    key={node.id}
+                    className={`${colSpanClass} bx-card bx-scroll-item ${padClass} flex flex-col gap-2 ${alignClass}`}
+                  >
+                    <div className="flex items-center justify-between w-full gap-2">
+                      <span
+                        className="text-[10px] font-bold uppercase tracking-wider bx-label"
+                        style={{ color: 'var(--accent-color)' }}
+                      >
+                        {node.category} · {node.variant}
+                      </span>
+                      {node.props.clickAction && (
+                        <span
+                          className="bx-badge px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                          style={{ backgroundColor: 'var(--secondary-color)', color: 'var(--primary-color)' }}
+                        >
+                          {node.props.clickAction}
+                        </span>
+                      )}
+                    </div>
+                    <h3 className="text-sm font-bold" style={{ color: 'var(--heading-color)' }}>
+                      {node.label}
+                    </h3>
+                    {node.componentId.includes('search') ? (
+                      <div className="w-full flex gap-2">
+                        <input
+                          type="search"
+                          placeholder={`Search ${siteMeta.brand}...`}
+                          className="flex-1 px-3 py-1.5 rounded-lg border text-xs bg-transparent"
+                          style={{ borderColor: 'var(--border-color)', color: 'var(--body-color)' }}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => onNotify(`Searched via ${node.label}`)}
+                          className="bx-btn-primary px-3 py-1.5 text-xs font-semibold"
+                        >
+                          Search
+                        </button>
+                      </div>
+                    ) : (
+                      <div className="w-full flex flex-wrap items-center justify-between gap-2 pt-1">
+                        <span className="text-xs opacity-80">
+                          {node.props.interactionState || 'default'} · {node.props.responsiveBehavior || 'stack-mobile'}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() =>
+                            node.props.destination
+                              ? onNavigate(node.props.destination)
+                              : onNotify(`Interacted with ${node.label} (${node.variant})`)
+                          }
+                          className="bx-btn-secondary px-3 py-1 text-[11px] font-semibold"
+                        >
+                          {node.props.clickAction === 'navigate' ? 'Open View' : `Trigger ${node.variant}`}
+                        </button>
+                      </div>
+                    )}
+                  </article>
+                );
+              })}
+          </div>
         </section>
       )}
 

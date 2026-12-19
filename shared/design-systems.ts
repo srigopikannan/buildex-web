@@ -296,6 +296,46 @@ export function buildDesignSystemCss(c: BuildexCustomization): string {
   const resolvedBorder = darkAdjust ? '#2A3650' : col.border;
   const resolvedSecondary = darkAdjust ? '#1E293B' : col.secondary;
   const resolvedFooter = darkAdjust ? '#080C15' : col.footerBg || resolvedSurface;
+  const resolvedMuted = darkAdjust ? '#94A3B8' : col.mutedText || '#8A93A6';
+  const resolvedLink = col.linkColor || col.accent;
+  const resolvedHover = col.hoverColor || col.primary;
+  const customGradient =
+    col.gradientEnabled && col.gradientFrom && col.gradientTo
+      ? `linear-gradient(${col.gradientDirection || '135deg'}, ${col.gradientFrom}, ${col.gradientTo})`
+      : `linear-gradient(135deg, ${col.primary}, ${col.accent})`;
+  const displayFont = t.displayFont || t.headingFont;
+
+  const fontStack = (name: string) => {
+    const clean = String(name || 'Inter').trim();
+    const map: Record<string, string> = {
+      'Times New Roman': "'Times New Roman', Times, Georgia, serif",
+      Georgia: "Georgia, 'Times New Roman', serif",
+      Cambria: "Cambria, Georgia, serif",
+      Garamond: "Garamond, 'EB Garamond', Georgia, serif",
+      'Palatino Linotype': "'Palatino Linotype', 'Book Antiqua', Palatino, serif",
+      Constantia: "Constantia, Georgia, serif",
+      Baskerville: "Baskerville, 'Libre Baskerville', Georgia, serif",
+      Arial: "Arial, Helvetica, sans-serif",
+      'Arial Narrow': "'Arial Narrow', Arial, sans-serif",
+      Calibri: "Calibri, 'Carlito', 'Segoe UI', Arial, sans-serif",
+      Aptos: "'Aptos', 'Inter', 'Segoe UI', system-ui, sans-serif",
+      'Aptos Display': "'Aptos Display', 'Plus Jakarta Sans', 'Segoe UI', sans-serif",
+      Helvetica: "'Helvetica Neue', Helvetica, Arial, sans-serif",
+      Verdana: "Verdana, Geneva, sans-serif",
+      Tahoma: "Tahoma, Geneva, Verdana, sans-serif",
+      'Segoe UI': "'Segoe UI', Roboto, system-ui, sans-serif",
+      'Trebuchet MS': "'Trebuchet MS', 'Gill Sans', sans-serif",
+      'Century Gothic': "'Century Gothic', Futura, sans-serif",
+      Impact: "Impact, Haettenschweiler, 'Arial Narrow Bold', sans-serif",
+      Bahnschrift: "Bahnschrift, 'DIN Alternate', 'Roboto', sans-serif",
+      'Franklin Gothic': "'Franklin Gothic Medium', 'Arial Narrow', Arial, sans-serif",
+      'Cooper Black': "'Cooper Black', 'Archivo Black', Georgia, serif",
+      Consolas: "Consolas, 'JetBrains Mono', monospace",
+      'Courier New': "'Courier New', Courier, monospace",
+      'Lucida Console': "'Lucida Console', Monaco, monospace"
+    };
+    return map[clean] || `'${clean}', system-ui, -apple-system, sans-serif`;
+  };
 
   const slideOffsetX =
     anim.direction === 'left' ? '20px' : anim.direction === 'right' ? '-20px' : '0px';
@@ -320,6 +360,10 @@ export function buildDesignSystemCss(c: BuildexCustomization): string {
   --border-color: ${resolvedBorder};
   --card-bg: ${resolvedCard};
   --footer-bg: ${resolvedFooter};
+  --muted-color: ${resolvedMuted};
+  --link-color: ${resolvedLink};
+  --hover-color: ${resolvedHover};
+  --gradient-bg: ${customGradient};
 
   --color-primary: var(--primary-color);
   --color-secondary: var(--secondary-color);
@@ -334,13 +378,14 @@ export function buildDesignSystemCss(c: BuildexCustomization): string {
   --color-card: var(--card-bg);
   --color-footer: var(--footer-bg);
 
-  --font-heading: '${t.headingFont}', system-ui, -apple-system, sans-serif;
-  --font-subheading: '${t.subheadingFont}', system-ui, -apple-system, sans-serif;
-  --font-body: '${t.bodyFont}', system-ui, -apple-system, sans-serif;
-  --font-nav: '${t.navFont}', system-ui, -apple-system, sans-serif;
-  --font-button: '${t.buttonFont}', system-ui, -apple-system, sans-serif;
-  --font-label: '${t.labelFont}', system-ui, -apple-system, sans-serif;
-  --font-caption: '${t.captionFont}', system-ui, -apple-system, sans-serif;
+  --font-heading: ${fontStack(t.headingFont)};
+  --font-display: ${fontStack(displayFont)};
+  --font-subheading: ${fontStack(t.subheadingFont)};
+  --font-body: ${fontStack(t.bodyFont)};
+  --font-nav: ${fontStack(t.navFont)};
+  --font-button: ${fontStack(t.buttonFont)};
+  --font-label: ${fontStack(t.labelFont)};
+  --font-caption: ${fontStack(t.captionFont)};
 
   --heading-size: ${t.headingSize}px;
   --body-size: ${t.bodySize}px;

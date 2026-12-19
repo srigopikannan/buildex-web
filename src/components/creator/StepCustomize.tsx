@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+﻿import React, { useEffect, useMemo, useState } from 'react';
 import {
   Type,
   Palette,
@@ -28,6 +28,8 @@ import { LiveDesignPreview } from './LiveDesignPreview';
 import { CustomizePagesPanel } from './CustomizePagesPanel';
 import { CustomizeFeaturesPanel } from './CustomizeFeaturesPanel';
 import { CustomizeInteractionsPanel } from './CustomizeInteractionsPanel';
+import { CustomizeTypographyPanel } from './CustomizeTypographyPanel';
+import { CustomizeColoursPanel } from './CustomizeColoursPanel';
 import { DesignSystemGallery } from './DesignSystemGallery';
 import {
   COLOUR_PALETTES,
@@ -88,6 +90,7 @@ export const StepCustomize: React.FC<StepCustomizeProps> = ({
     const t = customization.typography;
     ensureGoogleFontsLoaded([
       t.headingFont,
+      t.displayFont || t.headingFont,
       t.subheadingFont,
       t.bodyFont,
       t.navFont,
@@ -97,6 +100,7 @@ export const StepCustomize: React.FC<StepCustomizeProps> = ({
     ]);
   }, [
     customization.typography.headingFont,
+    customization.typography.displayFont,
     customization.typography.subheadingFont,
     customization.typography.bodyFont,
     customization.typography.navFont,
@@ -274,448 +278,32 @@ export const StepCustomize: React.FC<StepCustomizeProps> = ({
             </div>
           </div>
 
-          {/* 1. TYPOGRAPHY (39 Fonts + Specimen Preview + Text Decoration) */}
+          {/* 1. TYPOGRAPHY (MS Word + Google Fonts + Pairings + Comparison) */}
           {activeTab === 'typography' && (
-            <div className="space-y-4">
-              {/* Live Interactive Specimen Card */}
-              <div
-                className="p-4 rounded-2xl border border-[#E8E7ED] space-y-2"
-                style={{ backgroundColor: customization.colours.background }}
-              >
-                <div className="flex items-center justify-between text-[10px] font-bold uppercase tracking-wider text-[#5B4BC4]">
-                  <span>Live Typography Specimen ({FONT_OPTIONS.length} Fonts Loaded)</span>
-                  <span style={{ fontFamily: `'${t.labelFont}', sans-serif` }}>LABEL SAMPLE</span>
-                </div>
-                <div
-                  style={{
-                    fontFamily: `'${t.headingFont}', sans-serif`,
-                    fontSize: `${Math.min(28, Math.max(20, t.headingSize * 0.58))}px`,
-                    fontWeight: t.headingWeight,
-                    letterSpacing: `${t.letterSpacing}em`,
-                    textTransform: t.textTransform,
-                    textDecoration: t.textDecoration || 'none',
-                    textAlign: t.alignment,
-                    color: customization.colours.headingText,
-                    lineHeight: 1.15
-                  }}
-                >
-                  {spec.websiteName} Headline Preview
-                </div>
-                <div
-                  style={{
-                    fontFamily: `'${t.subheadingFont}', sans-serif`,
-                    fontSize: '13px',
-                    fontWeight: 600,
-                    color: customization.colours.accent,
-                    textAlign: t.alignment
-                  }}
-                >
-                  Subheading in {t.subheadingFont} · {t.bodyWeight} weight body text
-                </div>
-                <p
-                  style={{
-                    fontFamily: `'${t.bodyFont}', sans-serif`,
-                    fontSize: `${t.bodySize}px`,
-                    fontWeight: t.bodyWeight,
-                    lineHeight: t.lineHeight,
-                    letterSpacing: `${t.letterSpacing}em`,
-                    textAlign: t.alignment,
-                    color: customization.colours.bodyText
-                  }}
-                >
-                  Clean accessible paragraph set in <strong>{t.bodyFont}</strong> at {t.bodySize}px with {t.lineHeight} line height.
-                </p>
-                <div className="flex flex-wrap items-center gap-3 pt-1">
-                  <span className="text-xs font-semibold" style={{ fontFamily: `'${t.navFont}', sans-serif`, color: customization.colours.primary }}>
-                    Navigation Link ({t.navFont})
-                  </span>
-                  <span
-                    className="px-3 py-1 rounded-lg text-xs font-semibold"
-                    style={{
-                      fontFamily: `'${t.buttonFont}', sans-serif`,
-                      backgroundColor: customization.colours.buttonBg,
-                      color: customization.colours.buttonText
-                    }}
-                  >
-                    Button ({t.buttonFont})
-                  </span>
-                  <span className="text-[11px] opacity-75" style={{ fontFamily: `'${t.captionFont}', sans-serif`, color: customization.colours.bodyText }}>
-                    Caption text ({t.captionFont})
-                  </span>
-                </div>
-              </div>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-                {(
-                  [
-                    ['headingFont', 'Heading Font'],
-                    ['subheadingFont', 'Subheading Font'],
-                    ['bodyFont', 'Body Font'],
-                    ['navFont', 'Navigation Font'],
-                    ['buttonFont', 'Button Font'],
-                    ['labelFont', 'Labels Font'],
-                    ['captionFont', 'Captions Font']
-                  ] as const
-                ).map(([field, label]) => (
-                  <div key={field} className="space-y-1">
-                    <div className="flex items-center justify-between">
-                      <label className="block text-[11px] font-semibold text-[#182238]">{label}</label>
-                      {t[field] !== recommended.typography[field] && (
-                        <button
-                          type="button"
-                          onClick={() =>
-                            onChange({
-                              ...customization,
-                              typography: { ...t, [field]: recommended.typography[field] }
-                            })
-                          }
-                          title={`Reset ${label}`}
-                          className="text-[10px] text-[#8B7CF6] hover:underline"
-                        >
-                          Reset
-                        </button>
-                      )}
-                    </div>
-                    <select
-                      aria-label={label}
-                      value={t[field]}
-                      onChange={(e) =>
-                        onChange({
-                          ...customization,
-                          typography: { ...t, [field]: e.target.value }
-                        })
-                      }
-                      style={{ fontFamily: `'${t[field]}', sans-serif` }}
-                      className="w-full bg-[#F8F7F4] border border-[#E8E7ED] rounded-xl px-3 py-2 text-xs text-[#182238]"
-                    >
-                      {FONT_GROUPS.map(groupName => (
-                        <optgroup key={groupName} label={groupName}>
-                          {FONT_OPTIONS.filter(f => f.category === groupName).map(f => (
-                            <option key={f.name} value={f.name}>
-                              {f.name}
-                            </option>
-                          ))}
-                        </optgroup>
-                      ))}
-                    </select>
-                  </div>
-                ))}
-              </div>
-
-              <div className="grid grid-cols-2 gap-3 pt-2 border-t border-[#E8E7ED]">
-                <div>
-                  <div className="flex justify-between text-[11px] font-semibold text-[#182238] mb-1">
-                    <span>Heading Size ({t.headingSize}px)</span>
-                    <button
-                      type="button"
-                      onClick={() =>
-                        onChange({
-                          ...customization,
-                          typography: { ...t, headingSize: recommended.typography.headingSize }
-                        })
-                      }
-                      className="text-[10px] text-[#8B7CF6] hover:underline"
-                    >
-                      Reset
-                    </button>
-                  </div>
-                  <input
-                    type="range"
-                    aria-label="Heading Size"
-                    min={26}
-                    max={68}
-                    value={t.headingSize}
-                    onChange={(e) =>
-                      onChange({
-                        ...customization,
-                        typography: { ...t, headingSize: Number(e.target.value) }
-                      })
-                    }
-                    className="w-full accent-[#8B7CF6]"
-                  />
-                </div>
-                <div>
-                  <div className="flex justify-between text-[11px] font-semibold text-[#182238] mb-1">
-                    <span>Body Size ({t.bodySize}px)</span>
-                  </div>
-                  <input
-                    type="range"
-                    aria-label="Body Size"
-                    min={13}
-                    max={21}
-                    value={t.bodySize}
-                    onChange={(e) =>
-                      onChange({
-                        ...customization,
-                        typography: { ...t, bodySize: Number(e.target.value) }
-                      })
-                    }
-                    className="w-full accent-[#8B7CF6]"
-                  />
-                </div>
-                <div>
-                  <div className="flex justify-between text-[11px] font-semibold text-[#182238] mb-1">
-                    <span>Line Height ({t.lineHeight})</span>
-                  </div>
-                  <input
-                    type="range"
-                    aria-label="Line Height"
-                    min={1.15}
-                    max={2.1}
-                    step={0.05}
-                    value={t.lineHeight}
-                    onChange={(e) =>
-                      onChange({
-                        ...customization,
-                        typography: { ...t, lineHeight: Number(e.target.value) }
-                      })
-                    }
-                    className="w-full accent-[#8B7CF6]"
-                  />
-                </div>
-                <div>
-                  <div className="flex justify-between text-[11px] font-semibold text-[#182238] mb-1">
-                    <span>Letter Spacing ({t.letterSpacing}em)</span>
-                  </div>
-                  <input
-                    type="range"
-                    aria-label="Letter Spacing"
-                    min={-0.05}
-                    max={0.12}
-                    step={0.01}
-                    value={t.letterSpacing}
-                    onChange={(e) =>
-                      onChange({
-                        ...customization,
-                        typography: { ...t, letterSpacing: Number(e.target.value) }
-                      })
-                    }
-                    className="w-full accent-[#8B7CF6]"
-                  />
-                </div>
-              </div>
-
-              <div className="grid grid-cols-2 sm:grid-cols-5 gap-2.5">
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#182238] mb-1">Heading Weight</label>
-                  <select
-                    aria-label="Heading Weight"
-                    value={t.headingWeight}
-                    onChange={(e) =>
-                      onChange({
-                        ...customization,
-                        typography: { ...t, headingWeight: Number(e.target.value) }
-                      })
-                    }
-                    className="w-full bg-[#F8F7F4] border border-[#E8E7ED] rounded-xl px-2 py-2 text-xs"
-                  >
-                    {[400, 500, 600, 700, 800, 900].map(w => (
-                      <option key={w} value={w}>{w}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#182238] mb-1">Body Weight</label>
-                  <select
-                    aria-label="Body Weight"
-                    value={t.bodyWeight}
-                    onChange={(e) =>
-                      onChange({
-                        ...customization,
-                        typography: { ...t, bodyWeight: Number(e.target.value) }
-                      })
-                    }
-                    className="w-full bg-[#F8F7F4] border border-[#E8E7ED] rounded-xl px-2 py-2 text-xs"
-                  >
-                    {[300, 400, 500, 600, 700].map(w => (
-                      <option key={w} value={w}>{w}</option>
-                    ))}
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#182238] mb-1">Alignment</label>
-                  <select
-                    aria-label="Alignment"
-                    value={t.alignment}
-                    onChange={(e) =>
-                      onChange({
-                        ...customization,
-                        typography: { ...t, alignment: e.target.value as any },
-                        uiDesign: { ...customization.uiDesign, contentAlignment: e.target.value as any }
-                      })
-                    }
-                    className="w-full bg-[#F8F7F4] border border-[#E8E7ED] rounded-xl px-2 py-2 text-xs"
-                  >
-                    <option value="left">Left</option>
-                    <option value="center">Center</option>
-                    <option value="right">Right</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#182238] mb-1">Transform</label>
-                  <select
-                    aria-label="Transform"
-                    value={t.textTransform}
-                    onChange={(e) =>
-                      onChange({
-                        ...customization,
-                        typography: { ...t, textTransform: e.target.value as any }
-                      })
-                    }
-                    className="w-full bg-[#F8F7F4] border border-[#E8E7ED] rounded-xl px-2 py-2 text-xs"
-                  >
-                    <option value="none">Normal</option>
-                    <option value="capitalize">Capitalize</option>
-                    <option value="uppercase">Uppercase</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-[#182238] mb-1">Decoration</label>
-                  <select
-                    aria-label="Text Decoration"
-                    value={t.textDecoration || 'none'}
-                    onChange={(e) =>
-                      onChange({
-                        ...customization,
-                        typography: { ...t, textDecoration: e.target.value as any }
-                      })
-                    }
-                    className="w-full bg-[#F8F7F4] border border-[#E8E7ED] rounded-xl px-2 py-2 text-xs"
-                  >
-                    <option value="none">None</option>
-                    <option value="underline">Underline</option>
-                    <option value="line-through">Strike</option>
-                  </select>
-                </div>
-              </div>
-            </div>
+            <CustomizeTypographyPanel
+              websiteName={spec.websiteName}
+              typography={t}
+              recommendedTypography={recommended.typography}
+              colours={customization.colours}
+              contentAlignment={customization.uiDesign.contentAlignment}
+              onChange={(nextTypo, nextAlign) =>
+                onChange({
+                  ...customization,
+                  typography: nextTypo,
+                  uiDesign: nextAlign ? { ...customization.uiDesign, contentAlignment: nextAlign } : customization.uiDesign
+                })
+              }
+            />
           )}
 
-          {/* 2. COLOURS (15 Palettes + Footer Colour) */}
+          {/* 2. COLOURS (18 Palettes + 13+ Pickers + Gradients + Contrast) */}
           {activeTab === 'colours' && (
-            <div className="space-y-4">
-              <div>
-                <label className="block text-xs font-semibold text-[#182238] mb-2">
-                  Curated Colour Palettes ({COLOUR_PALETTES.length})
-                </label>
-                <div className="grid grid-cols-2 sm:grid-cols-5 gap-2">
-                  {COLOUR_PALETTES.map(pal => {
-                    const selected = customization.colours.paletteName === pal.name;
-                    return (
-                      <button
-                        key={pal.id}
-                        type="button"
-                        onClick={() =>
-                          onChange({
-                            ...customization,
-                            colours: { paletteName: pal.name, ...pal.colours }
-                          })
-                        }
-                        className={`p-2.5 rounded-xl border text-left transition ${
-                          selected ? 'border-[#8B7CF6] bg-[#F1EFFA]' : 'border-[#E8E7ED] bg-[#F8F7F4] hover:border-[#8B7CF6]/50'
-                        }`}
-                      >
-                        <div className="flex items-center gap-1 mb-1.5">
-                          <span className="w-3.5 h-3.5 rounded-full border border-black/10" style={{ backgroundColor: pal.colours.primary }} />
-                          <span className="w-3.5 h-3.5 rounded-full border border-black/10" style={{ backgroundColor: pal.colours.accent }} />
-                          <span className="w-3.5 h-3.5 rounded-full border border-black/10" style={{ backgroundColor: pal.colours.background }} />
-                        </div>
-                        <div className="text-[11px] font-bold text-[#182238] truncate">{pal.name}</div>
-                      </button>
-                    );
-                  })}
-                </div>
-              </div>
-
-              {contrastWarnings.length > 0 ? (
-                <div className="p-3 rounded-xl bg-[#FDF6E9] border border-[#F6DFB5] text-[#8E5B13] text-xs space-y-1">
-                  <div className="font-bold flex items-center gap-1.5">
-                    <AlertTriangle className="w-4 h-4 shrink-0" />
-                    <span>Contrast Warning (WCAG AA requires 4.5:1)</span>
-                  </div>
-                  {contrastWarnings.map(w => (
-                    <div key={w.label}>
-                      {w.label}: current ratio is <strong>{w.ratio}:1</strong>
-                    </div>
-                  ))}
-                </div>
-              ) : (
-                <div className="p-2.5 rounded-xl bg-[#EBF8F3] border border-[#BEEAD8] text-[#1D7F5D] text-xs flex items-center gap-2">
-                  <CheckCircle2 className="w-4 h-4 shrink-0" />
-                  <span>All heading, body, and button colour combinations meet WCAG AA contrast!</span>
-                </div>
-              )}
-
-              <div className="grid grid-cols-2 sm:grid-cols-3 gap-3">
-                {(
-                  [
-                    ['primary', 'Primary'],
-                    ['secondary', 'Secondary'],
-                    ['accent', 'Accent'],
-                    ['background', 'Background'],
-                    ['surface', 'Surface'],
-                    ['headingText', 'Heading Text'],
-                    ['bodyText', 'Body Text'],
-                    ['buttonBg', 'Button Fill'],
-                    ['buttonText', 'Button Text'],
-                    ['border', 'Borders'],
-                    ['cardBg', 'Cards'],
-                    ['footerBg', 'Footer']
-                  ] as const
-                ).map(([field, label]) => {
-                  const val = customization.colours[field] || customization.colours.surface;
-                  return (
-                    <div key={field} className="space-y-1">
-                      <div className="flex items-center justify-between">
-                        <label className="block text-[11px] font-semibold text-[#182238]">{label}</label>
-                        {val !== (recommended.colours[field] || recommended.colours.surface) && (
-                          <button
-                            type="button"
-                            onClick={() =>
-                              onChange({
-                                ...customization,
-                                colours: { ...customization.colours, [field]: recommended.colours[field] || recommended.colours.surface }
-                              })
-                            }
-                            className="text-[10px] text-[#8B7CF6] hover:underline"
-                          >
-                            Reset
-                          </button>
-                        )}
-                      </div>
-                      <div className="flex items-center gap-1.5 bg-[#F8F7F4] border border-[#E8E7ED] rounded-xl px-2 py-1.5">
-                        <input
-                          type="color"
-                          aria-label={`${label} colour picker`}
-                          value={val}
-                          onChange={(e) =>
-                            onChange({
-                              ...customization,
-                              colours: { ...customization.colours, paletteName: 'Custom', [field]: e.target.value.toUpperCase() }
-                            })
-                          }
-                          className="w-6 h-6 rounded border-none cursor-pointer bg-transparent p-0"
-                        />
-                        <input
-                          type="text"
-                          aria-label={`${label} HEX`}
-                          value={val}
-                          onChange={(e) =>
-                            onChange({
-                              ...customization,
-                              colours: { ...customization.colours, paletteName: 'Custom', [field]: e.target.value }
-                            })
-                          }
-                          className="w-full bg-transparent text-xs font-mono-code text-[#182238] focus:outline-none"
-                        />
-                      </div>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
+            <CustomizeColoursPanel
+              colours={customization.colours}
+              recommendedColours={recommended.colours}
+              onChange={(nextColours) => onChange({ ...customization, colours: nextColours })}
+            />
           )}
-
           {/* 3. UI DESIGN (15 Design Systems Miniature Layout Gallery & Comparison) */}
           {activeTab === 'ui' && (
             <div className="space-y-4">
@@ -790,12 +378,18 @@ export const StepCustomize: React.FC<StepCustomizeProps> = ({
             </div>
           )}
 
-          {/* 4. UI INTERACTIONS */}
+          {/* 4. UI INTERACTIONS + VISUAL UX ARCHITECT */}
           {activeTab === 'ux' && (
             <CustomizeInteractionsPanel
               ux={customization.ux}
               defaultGroups={defaultInteractionGroups}
               onChange={(nextUx) => onChange({ ...customization, ux: nextUx })}
+              category={spec.category}
+              pages={customization.pages}
+              uiDesign={customization.uiDesign}
+              colours={customization.colours}
+              uxArchitecture={customization.uxArchitecture}
+              onChangeUxArchitecture={(nextArch) => onChange({ ...customization, uxArchitecture: nextArch })}
             />
           )}
 

@@ -1,3 +1,4 @@
+import { getSupabaseClient } from '../lib/supabase';
 import type {
   BuildexCustomization,
   BuildexProjectConfig,
@@ -47,8 +48,25 @@ function formatHttpErrorMessage(res: Response, data: any, rawText: string, fallb
   return trimmed.slice(0, 280);
 }
 
+async function getActiveAuthToken(): Promise<string | null> {
+  if (typeof window === 'undefined') return null;
+  const sb = getSupabaseClient();
+  if (sb) {
+    try {
+      const { data } = await sb.auth.getSession();
+      if (data.session?.access_token) {
+        localStorage.setItem('buildex_token', data.session.access_token);
+        return data.session.access_token;
+      }
+    } catch {
+      // fall through
+    }
+  }
+  return localStorage.getItem('buildex_token');
+}
+
 export async function requestJson<T>(url: string, options: RequestInit = {}): Promise<T> {
-  const token = typeof window !== 'undefined' ? localStorage.getItem('buildex_token') : null;
+  const token = await getActiveAuthToken();
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
     ...(token ? { Authorization: `Bearer ${token}` } : {}),
@@ -327,7 +345,7 @@ export const BuildexApi = {
       onProgress?: (pct: number, detail: string) => void;
     }
   ): Promise<{ blobUrl: string; filename: string; byteLength: number; fileCount: number }> => {
-    const token = typeof window !== 'undefined' ? localStorage.getItem('buildex_token') : null;
+    const token = await getActiveAuthToken();
     const url = `${API}/studio/design-system/zip/${projectId}`;
     opts?.onProgress?.(20, 'Compiling reusable design tokens, CSS, and JSON specs...');
 
