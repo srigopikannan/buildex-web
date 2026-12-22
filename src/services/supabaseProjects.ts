@@ -293,5 +293,94 @@ export const SupabaseProjectService = {
     if (error) throw new Error(error.message);
     const { data } = sb.storage.from('buildex-assets').getPublicUrl(storagePath);
     return data.publicUrl;
+  },
+
+  async saveProjectVersion(
+    projectId: string,
+    userId: string,
+    config: BuildexProjectConfig,
+    label = 'Saved Snapshot',
+    summary = 'Manual studio save'
+  ): Promise<void> {
+    const sb = getSupabaseClient();
+    const localKey = `buildex_versions_${projectId}`;
+    const saveLocal = () => {
+      try {
+        const list = JSON.parse(localStorage.getItem(localKey) || '[]');
+        const nextNum = (list[0]?.version_number || 0) + 1;
+        list.unshift({
+          id: `local_v_${Date.now()}`,
+          project_id: projectId,
+          version_number: nextNum,
+          label,
+          summary,
+          config_snapshot: config,
+          created_at: new Date().toISOString()
+        });
+        localStorage.setItem(localKey, JSON.stringify(list.slice(0, 15)));
+      } catch {
+        // ignore storage quota errors
+      }
+    };
+
+    if (!sb) {
+      saveLocal();
+      return;
+    }
+
+    try {
+      const { data: existing } = await sb
+        .from('project_versions')
+        .select('version_number')
+        .eq('project_id', projectId)
+        .order('version_number', { ascending: false })
+        .limit(1);
+      const nextNum = ((existing && existing[0]?.version_number) || 0) + 1;
+      const { error } = await sb.from('project_versions').insert({
+        project_id: projectId,
+        user_id: userId,
+        version_number: nextNum,
+        label,
+        summary,
+        config_snapshot: config
+      });
+      if (error) throw error;
+    } catch {
+      saveLocal();
+    }
+  },
+
+  async listProjectVersions(projectId: string): Promise<Array<{
+    id: string;
+    project_id: string;
+    version_number: number;
+    label: string;
+    summary: string;
+    config_snapshot: any;
+    created_at: string;
+  }>> {
+    const sb = getSupabaseClient();
+    if (sb) {
+      try {
+        const { data, error } = await sb
+          .from('project_versions')
+          .select('id, project_id, version_number, label, summary, config_snapshot, created_at')
+          .eq('project_id', projectId)
+          .order('version_number', { ascending: false })
+          .limit(20);
+        if (!error && Array.isArray(data) && data.length > 0) return data;
+      } catch {
+        // fall through to local snapshot cache
+      }
+    }
+    try {
+      return JSON.parse(localStorage.getItem(`buildex_versions_${projectId}`) || '[]');
+    } catch {
+      return [];
+    }
+  },
+
+  async restoreProjectVersion(projectId: string, configSnapshot: BuildexProjectConfig): Promise<Project> {
+    return this.saveFullConfig(projectId, configSnapshot);
   }
 };

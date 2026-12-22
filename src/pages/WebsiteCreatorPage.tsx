@@ -272,30 +272,14 @@ export const WebsiteCreatorPage: React.FC<{
         githubUrl: payload.githubUrl,
         files: payload.files
       });
-      let targetId = res.project.id;
-      if (isSupabaseConfigured && user && !res.project.id.match(/^[0-9a-f]{8}-[0-9a-f]{4}-/i)) {
-        const sbProj = await SupabaseProjectService.createProject({
-          userId: user.id,
-          name: res.config.specification.websiteName || res.project.name,
-          description: res.config.specification.purpose || payload.description,
-          category: res.config.specification.category,
-          source_type: payload.sourceType,
-          source_input: payload.description,
-          config: res.config,
-          status: 'configured'
-        });
-        targetId = sbProj.id;
-      } else if (isSupabaseConfigured) {
-        await SupabaseProjectService.saveFullConfig(targetId, res.config);
-      }
-      setWorkingProjectId(targetId);
+      setWorkingProjectId(res.project.id);
       setConfig(res.config);
       lastSavedJsonRef.current = JSON.stringify(res.config);
       setUndoStack([]);
       setRedoStack([]);
       setSaveStatus('saved');
       setStage('customize');
-      await refreshProjects(targetId);
+      await refreshProjects(res.project.id);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -314,23 +298,10 @@ export const WebsiteCreatorPage: React.FC<{
         description: payload.description,
         files: payload.files
       });
-      let targetId = res.project.id;
-      if (isSupabaseConfigured && user && !res.project.id.match(/^[0-9a-f]{8}-[0-9a-f]{4}-/i)) {
-        const sbProj = await SupabaseProjectService.createProject({
-          userId: user.id,
-          name: res.project.name,
-          description: payload.description || payload.referenceUrl || payload.githubUrl || 'Reference analysis',
-          category: 'Custom',
-          source_type: payload.sourceType,
-          source_input: payload.referenceUrl || payload.githubUrl || payload.description,
-          status: 'analyzed'
-        });
-        targetId = sbProj.id;
-      }
-      setWorkingProjectId(targetId);
+      setWorkingProjectId(res.project.id);
       setAnalysisReport(res.report);
       setStage('analyze-results');
-      await refreshProjects(targetId);
+      await refreshProjects(res.project.id);
     } catch (err: any) {
       setError(err.message);
     } finally {
@@ -362,6 +333,15 @@ export const WebsiteCreatorPage: React.FC<{
     try {
       if (isSupabaseConfigured) {
         await SupabaseProjectService.saveFullConfig(workingProjectId, config);
+        if (user) {
+          await SupabaseProjectService.saveProjectVersion(
+            workingProjectId,
+            user.id,
+            config,
+            'Manual Save',
+            `${config.customization.uiDesign.style} · ${config.customization.colours.paletteName}`
+          );
+        }
       } else {
         await BuildexApi.saveCreatorConfig(workingProjectId, config);
       }
@@ -381,6 +361,15 @@ export const WebsiteCreatorPage: React.FC<{
     try {
       if (isSupabaseConfigured) {
         await SupabaseProjectService.saveFullConfig(workingProjectId, config);
+        if (user) {
+          await SupabaseProjectService.saveProjectVersion(
+            workingProjectId,
+            user.id,
+            config,
+            'Manual Save',
+            `${config.customization.uiDesign.style} · ${config.customization.colours.paletteName}`
+          );
+        }
       } else {
         await BuildexApi.saveCreatorConfig(workingProjectId, config);
       }

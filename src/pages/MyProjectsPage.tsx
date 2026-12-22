@@ -10,10 +10,19 @@ import {
   Trash2,
   Wand2,
   Clock,
+  History,
+  RotateCcw,
+  ShieldCheck,
   SlidersHorizontal
 } from 'lucide-react';
 import { useProject } from '../context/ProjectContext';
+import { useAuth } from '../context/AuthContext';
 import { useToast } from '../context/ToastContext';
+import { SupabaseProjectService } from '../services/supabaseProjects';
+import { analyzeDesignQuality } from '../../shared/design-quality';
+import { buildGradientCss } from '../../shared/design-systems';
+import { normalizeCustomization } from '../styles/tokens';
+import { LiveDesignPreview } from '../components/creator/LiveDesignPreview';
 import { Button } from '../components/ui/Button';
 import { Card } from '../components/ui/Card';
 import { Badge } from '../components/ui/Badge';
@@ -31,7 +40,8 @@ interface MyProjectsPageProps {
 }
 
 export const MyProjectsPage: React.FC<MyProjectsPageProps> = ({ onNavigate }) => {
-  const { projects, activeProject, selectProject, createProject, renameProject, duplicateProject, deleteProject } =
+  const { user } = useAuth();
+  const { projects, activeProject, selectProject, createProject, renameProject, duplicateProject, deleteProject, syncProjectConfig } =
     useProject();
   const { notify } = useToast();
 
@@ -54,6 +64,76 @@ export const MyProjectsPage: React.FC<MyProjectsPageProps> = ({ onNavigate }) =>
   const [testingFiles, setTestingFiles] = useState<ProjectFile[]>([]);
   const [exportProject, setExportProject] = useState<Project | null>(null);
   const [exportTab, setExportTab] = useState<'zip' | 'prompt'>('zip');
+  const [versionProject, setVersionProject] = useState<Project | null>(null);
+  const [versionsList, setVersionsList] = useState<any[]>([]);
+  const [versionsLoading, setVersionsLoading] = useState(false);
+
+  const openVersions = async (project: Project) => {
+    setVersionProject(project);
+    setVersionsLoading(true);
+    try {
+      const list = await SupabaseProjectService.listProjectVersions(project.id);
+      setVersionsList(list);
+    } catch {
+      setVersionsList([]);
+    } finally {
+      setVersionsLoading(false);
+    }
+  };
+
+  const handleSaveSnapshot = async () => {
+    if (!versionProject || !user) return;
+    try {
+      const parsed = JSON.parse(versionProject.config_json || '{}');
+      if (!parsed?.specification || !parsed?.customization) {
+        notify('Open and customize this project before saving a version snapshot.', 'error');
+        return;
+      }
+      await SupabaseProjectService.saveProjectVersion(
+        versionProject.id,
+        user.id,
+        parsed,
+        'Manual Snapshot',
+        'Saved from Projects Dashboard'
+      );
+      const list = await SupabaseProjectService.listProjectVersions(versionProject.id);
+      setVersionsList(list);
+      notify('Version snapshot saved!', 'success');
+    } catch (err: any) {
+      notify(err.message || 'Could not save snapshot.', 'error');
+    }
+  };
+
+  const handleRestoreVersion = async (ver: any) => {
+    if (!versionProject) return;
+    setBusy(true);
+    try {
+      await SupabaseProjectService.restoreProjectVersion(versionProject.id, ver.config_snapshot);
+      syncProjectConfig(versionProject.id, ver.config_snapshot);
+      notify(`Restored version v${ver.version_number}!`, 'success');
+      setVersionProject(null);
+    } catch (err: any) {
+      notify(err.message || 'Restore failed.', 'error');
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const parseProjectConfig = (project: Project | null) => {
+    if (!project) return null;
+    try {
+      const cfg = JSON.parse(project.config_json || '{}');
+      if (cfg?.specification && cfg?.customization) {
+        return {
+          ...cfg,
+          customization: normalizeCustomization(cfg.customization, cfg.specification)
+        };
+      }
+    } catch {
+      // ignore
+    }
+    return null;
+  };
 
   const filteredProjects = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
@@ -133,15 +213,31 @@ export const MyProjectsPage: React.FC<MyProjectsPageProps> = ({ onNavigate }) =>
     try {
       const cfg = JSON.parse(project.config_json || '{}');
       const col = cfg?.customization?.colours;
+      const spec = cfg?.specification;
+      const quality =
+        spec && cfg?.customization
+          ? analyzeDesignQuality(spec, normalizeCustomization(cfg.customization, spec)).overallScore
+          : null;
       return {
-        bg: col?.background || '#F8F7F4',
+        bg: col?.gradientEnabled ? buildGradientCss(col) : col?.background || '#F8F7F4',
+        isGradient: Boolean(col?.gradientEnabled),
         primary: col?.primary || '#182238',
-        accent: col?.accent || '#8B7CF6'
+        accent: col?.accent || '#8B7CF6',
+        style: cfg?.customization?.uiDesign?.style || 'Modern Minimal',
+        quality
       };
     } catch {
-      return { bg: '#F8F7F4', primary: '#182238', accent: '#8B7CF6' };
+      return { bg: '#F8F7F4', isGradient: false, primary: '#182238', accent: '#8B7CF6', style: 'Custom', quality: null };
     }
   };
+
+  const categoryCounts = useMemo(() => {
+    const map: Record<string, number> = { All: projects.length };
+    for (const p of projects) {
+      map[p.category] = (map[p.category] || 0) + 1;
+    }
+    return map;
+  }, [projects]);
 
   return (
     <PageTransition className="p-5 sm:p-8 lg:p-10 max-w-7xl mx-auto w-full space-y-6">
@@ -162,6 +258,26 @@ export const MyProjectsPage: React.FC<MyProjectsPageProps> = ({ onNavigate }) =>
           </Button>
         </div>
       </div>
+
+      {/* Category Organizer Pills */}
+      {projects.length > 0 && (
+        <div className="flex flex-wrap gap-1.5">
+          {Object.entries(categoryCounts).map(([cat, count]) => (
+            <button
+              key={cat}
+              type="button"
+              onClick={() => setCategoryFilter(cat)}
+              className={`px-3 py-1.5 rounded-full text-xs font-semibold border transition ${
+                categoryFilter === cat
+                  ? 'bg-[#182238] text-white border-[#182238]'
+                  : 'bg-white text-[#657087] border-[#E8E7ED] hover:border-[#8B7CF6]'
+              }`}
+            >
+              {cat} <span className="opacity-70 ml-1">{count}</span>
+            </button>
+          ))}
+        </div>
+      )}
 
       {/* Search, Filters & Sorting */}
       {projects.length > 0 && (
@@ -272,15 +388,27 @@ export const MyProjectsPage: React.FC<MyProjectsPageProps> = ({ onNavigate }) =>
                   {/* Thumbnail */}
                   <div
                     className="h-28 p-4 border-b border-[#E8E7ED] flex flex-col justify-between"
-                    style={{ backgroundColor: pal.bg }}
+                    style={{ background: pal.bg }}
                   >
                     <div className="flex items-center justify-between gap-2">
                       <Badge tone="copper">{project.category || 'Custom'}</Badge>
-                      <Badge tone={project.status === 'generated' ? 'success' : 'lavender'}>{project.status}</Badge>
+                      <div className="flex items-center gap-1">
+                        {pal.quality !== null && (
+                          <Badge tone={pal.quality >= 85 ? 'success' : 'warning'}>
+                            <ShieldCheck className="w-3 h-3" /> {pal.quality}
+                          </Badge>
+                        )}
+                        <Badge tone={project.status === 'generated' ? 'success' : 'lavender'}>{project.status}</Badge>
+                      </div>
                     </div>
-                    <div className="flex items-center gap-2">
-                      <span className="h-2.5 w-10 rounded-full" style={{ backgroundColor: pal.primary }} />
-                      <span className="h-2.5 w-6 rounded-full" style={{ backgroundColor: pal.accent }} />
+                    <div className="flex items-center justify-between gap-2">
+                      <div className="flex items-center gap-2">
+                        <span className="h-2.5 w-10 rounded-full border border-white/40" style={{ backgroundColor: pal.primary }} />
+                        <span className="h-2.5 w-6 rounded-full border border-white/40" style={{ backgroundColor: pal.accent }} />
+                      </div>
+                      <span className="px-2 py-0.5 rounded-md bg-white/85 backdrop-blur-xs text-[9px] font-bold text-[#182238]">
+                        {pal.style}
+                      </span>
                     </div>
                   </div>
 
@@ -358,6 +486,15 @@ export const MyProjectsPage: React.FC<MyProjectsPageProps> = ({ onNavigate }) =>
                           title="Duplicate Project"
                         >
                           <Copy className="w-3.5 h-3.5" />
+                        </Button>
+
+                        <Button
+                          size="xs"
+                          variant="outline"
+                          onClick={() => openVersions(project)}
+                          title="Version History & Restore"
+                        >
+                          <History className="w-3.5 h-3.5" />
                         </Button>
 
                         <Button
@@ -442,66 +579,106 @@ export const MyProjectsPage: React.FC<MyProjectsPageProps> = ({ onNavigate }) =>
         </div>
       </Modal>
 
-      {/* Quick Preview Modal */}
+      {/* Quick Preview Modal (uses real /preview-frame sync — works on Vercel & Supabase!) */}
       <Modal
         open={Boolean(previewProject)}
         onClose={() => setPreviewProject(null)}
         title={previewProject ? `${previewProject.name} — Live Preview` : 'Preview'}
-        maxWidth="max-w-5xl"
+        maxWidth="max-w-6xl"
       >
-        {previewProject && (
-          <div className="space-y-3">
-            <div className="h-[65vh] rounded-2xl overflow-hidden border border-[#E8E7ED] bg-white">
-              <iframe
-                src={`/api/projects/${previewProject.id}/preview`}
-                title="Project Preview"
-                className="w-full h-full border-none"
-              />
+        {previewProject && (() => {
+          const parsed = parseProjectConfig(previewProject);
+          return (
+            <div className="space-y-3">
+              <div className="h-[68vh]">
+                {parsed ? (
+                  <LiveDesignPreview
+                    spec={parsed.specification}
+                    customization={parsed.customization}
+                  />
+                ) : (
+                  <div className="h-full rounded-2xl border border-[#E8E7ED] bg-[#F8F7F4] flex flex-col items-center justify-center p-6 text-center space-y-2">
+                    <div className="text-sm font-bold text-[#182238]">No saved design configuration yet</div>
+                    <p className="text-xs text-[#657087]">Open this project in Website Creator to generate and preview its design.</p>
+                  </div>
+                )}
+              </div>
+              <div className="flex flex-wrap justify-end gap-2">
+                <Button
+                  variant="accent"
+                  onClick={() => {
+                    const target = previewProject;
+                    setPreviewProject(null);
+                    setExportTab('zip');
+                    setExportProject(target);
+                  }}
+                  leftIcon={<Download className="w-4 h-4" />}
+                >
+                  AI Prompt &amp; Design System ZIP
+                </Button>
+                <Button
+                  variant="primary"
+                  onClick={async () => {
+                    const id = previewProject.id;
+                    setPreviewProject(null);
+                    await selectProject(id);
+                    onNavigate('creator');
+                  }}
+                  leftIcon={<Wand2 className="w-4 h-4" />}
+                >
+                  Customize in Studio
+                </Button>
+              </div>
             </div>
-            <div className="flex flex-wrap justify-end gap-2">
-              <Button
-                variant="accent"
-                onClick={() => {
-                  const target = previewProject;
-                  setPreviewProject(null);
-                  setExportTab('zip');
-                  setExportProject(target);
-                }}
-                leftIcon={<Download className="w-4 h-4" />}
-              >
-                AI Prompt &amp; Design System ZIP
-              </Button>
-              <Button
-                variant="secondary"
-                onClick={async () => {
-                  const target = previewProject;
-                  setPreviewProject(null);
-                  try {
-                    const res = await BuildexApi.getFiles(target.id);
-                    setTestingFiles(res.files || []);
-                  } catch {
-                    setTestingFiles([]);
-                  }
-                  setTestingProject(target);
-                }}
-              >
-                Test Website &amp; Workflows
-              </Button>
-              <Button
-                variant="primary"
-                onClick={async () => {
-                  const id = previewProject.id;
-                  setPreviewProject(null);
-                  await selectProject(id);
-                  onNavigate('creator');
-                }}
-                leftIcon={<Wand2 className="w-4 h-4" />}
-              >
-                Customize in Creator
-              </Button>
-            </div>
+          );
+        })()}
+      </Modal>
+
+      {/* Version History & Restore Modal */}
+      <Modal
+        open={Boolean(versionProject)}
+        onClose={() => setVersionProject(null)}
+        title={versionProject ? `${versionProject.name} — Version History` : 'Version History'}
+        subtitle="Save snapshots and restore any previous design configuration."
+      >
+        <div className="space-y-4">
+          <div className="flex justify-end">
+            <Button size="sm" variant="primary" onClick={handleSaveSnapshot} leftIcon={<History className="w-3.5 h-3.5" />}>
+              Save Current Snapshot
+            </Button>
           </div>
-        )}
+          {versionsLoading ? (
+            <div className="text-center py-6 text-xs text-[#657087]">Loading version history...</div>
+          ) : versionsList.length === 0 ? (
+            <div className="p-5 rounded-2xl bg-[#F8F7F4] border border-[#E8E7ED] text-center text-xs text-[#657087]">
+              No saved snapshots yet. Click “Save Current Snapshot” or save inside the Design Studio to track versions.
+            </div>
+          ) : (
+            <div className="space-y-2 max-h-80 overflow-y-auto pr-1">
+              {versionsList.map((ver) => (
+                <div key={ver.id} className="p-3 rounded-xl bg-[#F8F7F4] border border-[#E8E7ED] flex items-center justify-between gap-3">
+                  <div className="min-w-0">
+                    <div className="text-xs font-bold text-[#182238]">
+                      v{ver.version_number} · {ver.label}
+                    </div>
+                    <div className="text-[10px] text-[#657087]">
+                      {ver.summary} · {new Date(ver.created_at).toLocaleString()}
+                    </div>
+                  </div>
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    loading={busy}
+                    onClick={() => handleRestoreVersion(ver)}
+                    leftIcon={<RotateCcw className="w-3 h-3" />}
+                  >
+                    Restore
+                  </Button>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
       </Modal>
 
       {testingProject && (() => {
@@ -534,6 +711,7 @@ export const MyProjectsPage: React.FC<MyProjectsPageProps> = ({ onNavigate }) =>
           open={Boolean(exportProject)}
           projectId={exportProject.id}
           projectName={exportProject.name}
+          config={parseProjectConfig(exportProject)}
           initialTab={exportTab}
           onClose={() => setExportProject(null)}
         />

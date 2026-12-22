@@ -1,4 +1,4 @@
-import { getDesignSystemKey } from './design-systems.js';
+import { buildGradientCss, getDesignSystemKey } from './design-systems.js';
 import { buildUniversalRouteRegistry } from './route-registry.js';
 import type {
   BuildexCustomization,
@@ -241,6 +241,18 @@ export function buildSiteRuntimeData(
         direction: c.animations.direction
       },
       uxArchitecture: c.uxArchitecture,
+      layoutSections: c.layoutSections,
+      gradient: {
+        enabled: Boolean(c.colours.gradientEnabled),
+        css: buildGradientCss(c.colours),
+        targets: {
+          background: Boolean(c.colours.gradientTargets?.background),
+          hero: c.colours.gradientTargets?.hero !== false,
+          buttons: c.colours.gradientTargets?.buttons !== false,
+          cards: Boolean(c.colours.gradientTargets?.cards),
+          sections: c.colours.gradientTargets?.sections !== false
+        }
+      },
       seo: {
         siteTitle: clean(c.seo?.siteTitle || brand),
         metaDescription: clean(c.seo?.metaDescription || purpose),

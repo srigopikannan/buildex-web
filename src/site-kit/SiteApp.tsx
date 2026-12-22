@@ -12,6 +12,9 @@ export interface SiteAppProps {
   replayKey?: number;
   externalRoute?: string;
   onRouteChanged?: (slug: string) => void;
+  selectedSectionId?: string | null;
+  inspectMode?: boolean;
+  onSelectSection?: (sectionId: string) => void;
 }
 
 export function SiteApp({
@@ -19,7 +22,10 @@ export function SiteApp({
   mode = 'standalone',
   replayKey = 0,
   externalRoute,
-  onRouteChanged
+  onRouteChanged,
+  selectedSectionId = null,
+  inspectMode = false,
+  onSelectSection
 }: SiteAppProps) {
   const { siteMeta, routes, dynamicRoutes = [], features, catalogItems, copy } = runtime;
   const defaultHomeRoute = useMemo(
@@ -421,36 +427,95 @@ export function SiteApp({
               onClearCart={() => setCart([])}
               onNotify={showToast}
               mode={mode}
+              selectedSectionId={selectedSectionId}
+              inspectMode={inspectMode}
+              onSelectSection={onSelectSection}
             />
           </div>
         </main>
       </div>
 
       <footer
-        className="bx-footer bx-caption relative z-10 border-t px-6 py-6 text-xs mt-auto"
+        className="bx-footer bx-caption relative z-10 border-t px-6 py-10 text-xs mt-auto"
         style={{
           backgroundColor: 'var(--footer-bg)',
           borderColor: 'var(--border-color)'
         }}
       >
-        <div
-          className={`${siteMeta.containerWidth || 'max-w-6xl'} mx-auto flex flex-col sm:flex-row items-center justify-between gap-3`}
-        >
-          <span>
-            © {new Date().getFullYear()} {siteMeta.brand} · {t.footerTag}
-          </span>
-          <div className="flex flex-wrap gap-3">
-            {roleFilteredRoutes.slice(0, 5).map((r) => (
-              <button
-                key={r.slug}
-                type="button"
-                onClick={() => navigateTo(r.slug)}
-                className="hover:underline font-medium"
-                style={{ color: 'var(--heading-color)' }}
-              >
-                {r.name}
-              </button>
-            ))}
+        <div className={`${siteMeta.containerWidth || 'max-w-6xl'} mx-auto space-y-8`}>
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-8">
+            <div className="space-y-3">
+              <div className="flex items-center gap-2">
+                <span
+                  className="w-7 h-7 rounded-lg flex items-center justify-center font-bold text-xs"
+                  style={{ backgroundColor: 'var(--primary-color)', color: 'var(--button-text-color)' }}
+                >
+                  {(siteMeta.brand || 'B').charAt(0).toUpperCase()}
+                </span>
+                <span className="font-bold text-sm" style={{ color: 'var(--heading-color)', fontFamily: 'var(--font-heading)' }}>
+                  {siteMeta.brand}
+                </span>
+              </div>
+              <p className="text-[11px] opacity-80 leading-relaxed max-w-xs">{siteMeta.purpose}</p>
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--heading-color)' }}>
+                Navigation
+              </div>
+              <div className="flex flex-col gap-1.5 items-start">
+                {roleFilteredRoutes.slice(0, 5).map((r) => (
+                  <button
+                    key={r.slug}
+                    type="button"
+                    onClick={() => navigateTo(r.slug)}
+                    className="text-[11px] opacity-80 hover:opacity-100 hover:underline"
+                  >
+                    {r.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--heading-color)' }}>
+                Design System
+              </div>
+              <ul className="space-y-1.5 text-[11px] opacity-80">
+                <li>Style: {siteMeta.uiStyle}</li>
+                <li>Category: {siteMeta.category}</li>
+                <li>Grid: {siteMeta.gridStructure}</li>
+                <li>Motion: {siteMeta.animations?.intensity || 'Subtle'}</li>
+              </ul>
+            </div>
+
+            <div className="space-y-2.5">
+              <div className="text-[10px] font-bold uppercase tracking-wider" style={{ color: 'var(--heading-color)' }}>
+                Quick Actions
+              </div>
+              <div className="flex flex-wrap gap-2">
+                {roleFilteredRoutes.slice(0, 3).map((r) => (
+                  <button
+                    key={r.slug}
+                    type="button"
+                    onClick={() => navigateTo(r.slug)}
+                    className="bx-btn-secondary px-2.5 py-1 text-[10px] font-semibold"
+                  >
+                    {r.name}
+                  </button>
+                ))}
+              </div>
+            </div>
+          </div>
+
+          <div
+            className="pt-5 border-t flex flex-col sm:flex-row items-center justify-between gap-2 text-[11px] opacity-75"
+            style={{ borderColor: 'var(--border-color)' }}
+          >
+            <span>
+              © {new Date().getFullYear()} {siteMeta.brand} · {t.footerTag}
+            </span>
+            <span>Interactive Preview powered by BUILDEX Design Studio</span>
           </div>
         </div>
       </footer>

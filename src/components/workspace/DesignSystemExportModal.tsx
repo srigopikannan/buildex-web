@@ -11,15 +11,23 @@ import {
   Sparkles
 } from 'lucide-react';
 import { BuildexApi } from '../../services/api';
+import { generateStructuredDesignSystemZip } from '../../services/designSystemZip';
+import {
+  buildStructuredDesignSystemFiles,
+  listDesignSystemFileMeta
+} from '../../../shared/design-system-export';
+import { generateBuildexAiPrompt } from '../../../shared/prompt-generator';
 import { useToast } from '../../context/ToastContext';
 import { Modal } from '../ui/Modal';
 import { Button } from '../ui/Button';
 import { Badge } from '../ui/Badge';
+import type { BuildexProjectConfig } from '../../types/buildex';
 
 interface DesignSystemExportModalProps {
   open: boolean;
   projectId: string;
   projectName: string;
+  config?: BuildexProjectConfig | null;
   initialTab?: 'zip' | 'prompt';
   onClose: () => void;
 }
@@ -41,6 +49,7 @@ export const DesignSystemExportModal: React.FC<DesignSystemExportModalProps> = (
   open,
   projectId,
   projectName,
+  config = null,
   initialTab = 'zip',
   onClose
 }) => {
@@ -62,6 +71,15 @@ export const DesignSystemExportModal: React.FC<DesignSystemExportModalProps> = (
 
   useEffect(() => {
     if (!open || !projectId) return;
+    if (config) {
+      const structured = buildStructuredDesignSystemFiles(config);
+      setFiles(listDesignSystemFileMeta(structured));
+      setDesignSystemName(config.customization.uiDesign.style);
+      setPrompt(generateBuildexAiPrompt(config, { variant: 0 }));
+      setVariant(0);
+      setLoading(false);
+      return;
+    }
     setLoading(true);
     BuildexApi.getDesignSystemManifest(projectId)
       .then((res) => {
@@ -72,13 +90,23 @@ export const DesignSystemExportModal: React.FC<DesignSystemExportModalProps> = (
       })
       .catch((err: any) => notify(err.message || 'Could not load design system manifest.', 'error'))
       .finally(() => setLoading(false));
-  }, [open, projectId]);
+  }, [open, projectId, config]);
 
   const handleDownloadZip = async () => {
     setZipLoading(true);
     setZipProgress(15);
     setZipNote('Building Design System ZIP...');
     try {
+      if (config) {
+        const res = await generateStructuredDesignSystemZip(config, (pct, detail) => {
+          setZipProgress(pct);
+          setZipNote(detail);
+        });
+        triggerDownload(res.blobUrl, res.filename);
+        setZipNote(`Downloaded ${res.filename} (${res.fileCount} files, ${res.jsonValidated} JSON validated).`);
+        notify('BUILDEX-DESIGN-SYSTEM ZIP downloaded!', 'success');
+        return;
+      }
       const res = await BuildexApi.downloadDesignSystemZip(projectId, {
         onProgress: (pct, detail) => {
           setZipProgress(pct);
@@ -98,6 +126,12 @@ export const DesignSystemExportModal: React.FC<DesignSystemExportModalProps> = (
 
   const handleRegenerate = async () => {
     const next = variant + 1;
+    if (config) {
+      setPrompt(generateBuildexAiPrompt(config, { variant: next }));
+      setVariant(next);
+      notify('AI prompt regenerated.', 'success');
+      return;
+    }
     try {
       const res = await BuildexApi.generateAiPrompt(projectId, { variant: next });
       setPrompt(res.prompt);

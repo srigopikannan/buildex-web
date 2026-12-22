@@ -35,6 +35,9 @@ export const PreviewFramePage: React.FC = () => {
   );
   const [replayKey, setReplayKey] = useState(0);
   const [resetSeed, setResetSeed] = useState(0);
+  const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null);
+  const [inspectMode, setInspectMode] = useState(false);
+  const [externalRoute, setExternalRoute] = useState<string | undefined>(undefined);
 
   const lastAnimSignatureRef = useRef<string>('');
   const lastReplayTickRef = useRef<number>(0);
@@ -46,10 +49,20 @@ export const PreviewFramePage: React.FC = () => {
       if (!data || typeof data !== 'object') return;
 
       if (data.type === 'BUILDEX_PREVIEW_SYNC' && data.payload) {
-        const { spec: nextSpec, customization: nextCust, replayTick } = data.payload;
+        const {
+          spec: nextSpec,
+          customization: nextCust,
+          replayTick,
+          selectedSectionId: nextSel,
+          inspectMode: nextInspect,
+          route: nextRoute
+        } = data.payload;
         if (nextSpec) {
           setSpec(nextSpec);
         }
+        if (typeof nextSel !== 'undefined') setSelectedSectionId(nextSel);
+        if (typeof nextInspect === 'boolean') setInspectMode(nextInspect);
+        if (typeof nextRoute === 'string' && nextRoute.length > 0) setExternalRoute(nextRoute);
         if (nextCust) {
           const normalized = normalizeCustomization(nextCust, nextSpec || spec);
           setCustomization(normalized);
@@ -65,8 +78,11 @@ export const PreviewFramePage: React.FC = () => {
         }
       } else if (data.type === 'BUILDEX_PREVIEW_RESET') {
         window.scrollTo({ top: 0, behavior: 'smooth' });
+        setExternalRoute(undefined);
         setResetSeed((s) => s + 1);
         setReplayKey((k) => k + 1);
+      } else if (data.type === 'BUILDEX_NAVIGATE_PAGE' && typeof data.slug === 'string') {
+        setExternalRoute(data.slug);
       }
     };
 
@@ -98,7 +114,23 @@ export const PreviewFramePage: React.FC = () => {
   return (
     <>
       <style id="bx-tokens-css" dangerouslySetInnerHTML={{ __html: designCss }} />
-      <SiteApp key={resetSeed} runtime={runtime} mode="preview" replayKey={replayKey} />
+      <SiteApp
+        key={resetSeed}
+        runtime={runtime}
+        mode="preview"
+        replayKey={replayKey}
+        externalRoute={externalRoute}
+        selectedSectionId={selectedSectionId}
+        inspectMode={inspectMode}
+        onRouteChanged={(slug) => {
+          setExternalRoute(slug);
+          window.parent?.postMessage({ type: 'BUILDEX_ROUTE_CHANGED', slug }, window.location.origin);
+        }}
+        onSelectSection={(sectionId) => {
+          setSelectedSectionId(sectionId);
+          window.parent?.postMessage({ type: 'BUILDEX_SECTION_SELECTED', sectionId }, window.location.origin);
+        }}
+      />
     </>
   );
 };

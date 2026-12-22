@@ -1,4 +1,31 @@
-import type { BuildexCustomization } from '../src/types/buildex.js';
+import type { BuildexCustomization, ColourSystemConfig } from '../src/types/buildex.js';
+
+export function buildGradientCss(col: Partial<ColourSystemConfig>): string {
+  const from = col.gradientFrom || col.primary || '#182238';
+  const to = col.gradientTo || col.accent || '#8B7CF6';
+  const type = col.gradientType === 'radial' ? 'radial' : 'linear';
+  const parsedAngle =
+    typeof col.gradientAngle === 'number' && Number.isFinite(col.gradientAngle)
+      ? Math.max(0, Math.min(360, Math.round(col.gradientAngle)))
+      : (() => {
+          const m = String(col.gradientDirection || '135deg').match(/(-?\d+)\s*deg/i);
+          return m ? ((parseInt(m[1], 10) % 360) + 360) % 360 : 135;
+        })();
+
+  const stops =
+    Array.isArray(col.gradientStops) && col.gradientStops.length >= 2
+      ? [...col.gradientStops]
+          .filter((s) => s && typeof s.color === 'string' && s.color.trim().length > 0)
+          .sort((a, b) => a.position - b.position)
+          .map((s) => `${s.color.trim()} ${Math.max(0, Math.min(100, Math.round(s.position)))}%`)
+          .join(', ')
+      : `${from} 0%, ${to} 100%`;
+
+  if (type === 'radial') {
+    return `radial-gradient(circle at 50% 35%, ${stops})`;
+  }
+  return `linear-gradient(${parsedAngle}deg, ${stops})`;
+}
 
 export type DesignSystemId =
   | 'modern-minimal'
@@ -299,10 +326,13 @@ export function buildDesignSystemCss(c: BuildexCustomization): string {
   const resolvedMuted = darkAdjust ? '#94A3B8' : col.mutedText || '#8A93A6';
   const resolvedLink = col.linkColor || col.accent;
   const resolvedHover = col.hoverColor || col.primary;
-  const customGradient =
-    col.gradientEnabled && col.gradientFrom && col.gradientTo
-      ? `linear-gradient(${col.gradientDirection || '135deg'}, ${col.gradientFrom}, ${col.gradientTo})`
-      : `linear-gradient(135deg, ${col.primary}, ${col.accent})`;
+  const customGradient = buildGradientCss(col);
+  const gradTargets = col.gradientTargets || {};
+  const gradEnabled = Boolean(col.gradientEnabled);
+  const gradOnBg = gradEnabled && Boolean(gradTargets.background);
+  const gradOnButtons = gradEnabled && gradTargets.buttons !== false;
+  const gradOnCards = gradEnabled && Boolean(gradTargets.cards);
+  const gradOnHero = gradEnabled && gradTargets.hero !== false;
   const displayFont = t.displayFont || t.headingFont;
 
   const fontStack = (name: string) => {
@@ -364,6 +394,8 @@ export function buildDesignSystemCss(c: BuildexCustomization): string {
   --link-color: ${resolvedLink};
   --hover-color: ${resolvedHover};
   --gradient-bg: ${customGradient};
+  --gradient-enabled: ${gradEnabled ? '1' : '0'};
+  --gradient-hero: ${gradOnHero ? customGradient : 'none'};
 
   --color-primary: var(--primary-color);
   --color-secondary: var(--secondary-color);
@@ -429,6 +461,7 @@ html, body {
   display: flex;
   flex-direction: column;
   background-color: var(--background-color);
+  ${gradOnBg ? 'background-image: var(--gradient-bg);' : ''}
   color: var(--body-color);
   font-family: var(--font-body);
   font-size: var(--body-size);
@@ -477,10 +510,10 @@ html, body {
 .bx-btn-primary {
   font-family: var(--font-button);
   background: ${
-    ui.buttonStyle === 'Gradient' || styleKey === 'gradient-design'
-      ? `linear-gradient(135deg, ${col.buttonBg}, ${col.accent})`
-      : ui.buttonStyle === 'Outlined'
+    ui.buttonStyle === 'Outlined'
       ? 'transparent'
+      : ui.buttonStyle === 'Gradient' || styleKey === 'gradient-design' || gradOnButtons
+      ? customGradient
       : col.buttonBg
   };
   color: ${ui.buttonStyle === 'Outlined' ? col.buttonBg : col.buttonText};
@@ -523,6 +556,11 @@ html, body {
   ${
     ui.cardStyle === 'Glass' || styleKey === 'glassmorphism'
       ? `background: color-mix(in srgb, ${resolvedCard} 68%, transparent); backdrop-filter: blur(18px) saturate(150%); -webkit-backdrop-filter: blur(18px) saturate(150%); border: 1px solid rgba(255, 255, 255, 0.36);`
+      : ''
+  }
+  ${
+    gradOnCards
+      ? `background-image: linear-gradient(135deg, color-mix(in srgb, ${resolvedCard} 88%, transparent), color-mix(in srgb, ${resolvedCard} 78%, transparent)), ${customGradient};`
       : ''
   }
   ${

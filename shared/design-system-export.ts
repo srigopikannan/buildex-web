@@ -1,5 +1,5 @@
-import { buildDesignSystemCss, getDesignSystemKey, getDesignSystemMeta } from './design-systems.js';
-import { buildContrastRatio, buildDesignGoogleFontsUrl } from './prompt-generator.js';
+import { buildDesignSystemCss, buildGradientCss, getDesignSystemKey, getDesignSystemMeta } from './design-systems.js';
+import { buildContrastRatio, buildDesignGoogleFontsUrl, generateBuildexAiPrompt } from './prompt-generator.js';
 import type { BuildexProjectConfig } from '../src/types/buildex.js';
 
 export interface DesignSystemFileMeta {
@@ -10,17 +10,40 @@ export interface DesignSystemFileMeta {
 
 export const DESIGN_SYSTEM_FILE_DESCRIPTIONS: Record<string, string> = {
   'design-tokens.json': 'Unified design token bundle covering colours, typography, spacing, borders, shadows, and motion.',
-  'colors.json': 'Semantic colour palette tokens, hex values, and WCAG AA contrast ratios.',
+  'colors.json': 'Semantic colour palette tokens, hex values, gradients, and WCAG AA contrast ratios.',
   'typography.json': 'Font families for all 7 roles, sizes, weights, line heights, spacing, and Google Fonts URL.',
   'spacing.json': 'Padding, margin, gap, section/card density, and container width scale.',
   'shadows.json': 'Elevation shadow levels, surface depth, transparency, and glass blur effects.',
   'borders.json': 'Border widths, style treatments, and card/button corner radius tokens.',
   'animations.json': 'Duration, delay, easing, direction, hover/scroll/floating motion flags, and reduced-motion rules.',
   'components.json': 'Header, navigation, hero, button, card, form, and interaction component specifications.',
-  'layout-config.json': 'Active UI design system composition, grid rules, hero layout, and selected page architecture.',
+  'layout-config.json': 'Active UI design system composition, grid rules, hero layout, and drag-and-drop section order.',
   'responsive-config.json': 'Mobile, tablet, laptop, and desktop breakpoints with adaptive layout rules.',
   'design-system.css': 'Ready-to-import CSS custom properties and design-system styling rules matching live preview.',
   'README.md': 'Integration guide explaining every exported design-system file (design system only, no app source).'
+};
+
+export const STRUCTURED_FILE_DESCRIPTIONS: Record<string, string> = {
+  'design-tokens/colors.json': 'Semantic palette, multi-stop gradients, targets, and WCAG AA contrast checks.',
+  'design-tokens/typography.json': 'Font families across all roles, size scale, weights, and rhythm tokens.',
+  'design-tokens/spacing.json': 'Section/card padding, margins, gaps, and container width tokens.',
+  'design-tokens/shadows.json': 'Elevation shadows, focus rings, and glassmorphism surface rules.',
+  'design-tokens/borders.json': 'Border widths, styles, and corner radius tokens.',
+  'components/buttons.json': 'Primary/secondary button styling, radius, font, and hover interactions.',
+  'components/cards.json': 'Card surface, border, spacing, radius, and interaction specs.',
+  'components/forms.json': 'Input styling, focus ring, validation, and form UX specs.',
+  'components/navigation.json': 'Header, nav layout, sidebar, mobile drawer, and sticky rules.',
+  'components/modals.json': 'Modal elevation, backdrop, radius, and dialog accessibility tokens.',
+  'responsive/breakpoints.json': 'Viewport breakpoints (mobile, tablet, laptop, desktop, wide).',
+  'responsive/responsive-rules.json': 'Fluid clamp typography, collapse thresholds, and touch-target minimums.',
+  'animations/transitions.json': 'Duration, delay, easing curves, direction, and page transitions.',
+  'animations/motion-settings.json': 'Intensity level, scroll/hover/card effects, and reduced-motion fallback.',
+  'documentation/design-system-guide.md': 'Visual identity overview, active UI system, and design rationale.',
+  'documentation/component-guide.md': 'Usage guide for buttons, cards, forms, navigation, and modals.',
+  'documentation/implementation-guide.md': 'Step-by-step integration checklist for React, CSS, or Tailwind.',
+  'prompts/personalized-ai-prompt.md': 'Complete 16-section personalized AI implementation prompt.',
+  'design-system.css': 'Ready-to-import CSS custom properties and design-system styling rules.',
+  'manifest.json': 'Archive manifest with project metadata, versions, and verified file inventory.'
 };
 
 function slugify(name: string): string {
@@ -84,9 +107,9 @@ export function buildDesignSystemFiles(config: BuildexProjectConfig): Record<str
       footerBackground: col.footerBg || col.surface,
       headingText: col.headingText,
       bodyText: col.bodyText,
-      mutedText: col.mutedText || col.bodyText,
-      linkColor: col.linkColor || col.primary,
-      hoverColor: col.hoverColor || col.accent,
+      mutedText: col.mutedText || '#64748B',
+      linkColor: col.linkColor || col.accent,
+      hoverColor: col.hoverColor || col.primary,
       buttonBackground: col.buttonBg,
       buttonText: col.buttonText,
       border: col.border,
@@ -98,6 +121,17 @@ export function buildDesignSystemFiles(config: BuildexProjectConfig): Record<str
             to: col.gradientTo || col.accent
           }
         : { enabled: false }
+    },
+    gradient: {
+      enabled: Boolean(col.gradientEnabled),
+      type: col.gradientType || 'linear',
+      angle: col.gradientAngle ?? 135,
+      css: buildGradientCss(col),
+      stops: col.gradientStops || [
+        { id: 'stop_1', color: col.gradientFrom || col.primary, position: 0 },
+        { id: 'stop_2', color: col.gradientTo || col.accent, position: 100 }
+      ],
+      targets: col.gradientTargets || { background: false, hero: true, buttons: true, cards: false, sections: true }
     },
     contrastChecks: {
       headingOnSurface: buildContrastRatio(col.headingText, col.surface),
@@ -202,15 +236,10 @@ export function buildDesignSystemFiles(config: BuildexProjectConfig): Record<str
     },
     effects: {
       glassmorphism: isGlass
-        ? {
-            enabled: true,
-            backdropBlur: '16px',
-            surfaceOpacity: 0.72,
-            borderTint: 'rgba(255, 255, 255, 0.35)'
-          }
+        ? { enabled: true, backdropBlur: '16px', surfaceOpacity: 0.72, borderTint: 'rgba(255, 255, 255, 0.35)' }
         : { enabled: false },
       gradients: {
-        heroAccent: `linear-gradient(120deg, ${col.headingText}, ${col.primary}, ${col.accent})`,
+        custom: buildGradientCss(col),
         surfaceTint: `linear-gradient(135deg, ${col.secondary}, ${col.background})`
       }
     }
@@ -218,7 +247,7 @@ export function buildDesignSystemFiles(config: BuildexProjectConfig): Record<str
 
   const bordersObj = {
     $schema: 'https://buildex.design/schemas/borders.v1.json',
-    style: isBrutalist ? 'solid' : 'solid',
+    style: 'solid',
     width: {
       default: isBrutalist ? '2.5px' : '1px',
       emphasis: isBrutalist ? '3px' : '2px',
@@ -344,7 +373,18 @@ export function buildDesignSystemFiles(config: BuildexProjectConfig): Record<str
               clickAction: n.props.clickAction || 'navigate'
             }))
         }
-      : undefined,
+      : null,
+    layoutSections: (c.layoutSections || []).map((s, idx) => ({
+      id: s.id,
+      type: s.type,
+      title: s.title,
+      visible: s.visible,
+      layoutMode: s.layoutMode,
+      padding: s.padding,
+      columns: s.columns,
+      backgroundTone: s.backgroundTone,
+      order: idx
+    })),
     pages: (c.pages || [])
       .filter((p) => p.enabled)
       .map((p) => ({
@@ -389,12 +429,14 @@ export function buildDesignSystemFiles(config: BuildexProjectConfig): Record<str
       exportedAt: new Date().toISOString()
     },
     colors: colorsObj.semantic,
+    gradient: colorsObj.gradient,
     typography: typographyObj,
     spacing: spacingObj,
     borders: bordersObj,
     shadows: shadowsObj.elevation,
     animations: animationsObj,
     layout: layoutObj.structure,
+    layoutSections: layoutObj.layoutSections,
     responsive: responsiveObj.breakpoints
   };
 
@@ -421,21 +463,7 @@ export function buildDesignSystemFiles(config: BuildexProjectConfig): Record<str
     `## Included Files (12)`,
     '| File | Description |',
     '| --- | --- |',
-    ...Object.entries(DESIGN_SYSTEM_FILE_DESCRIPTIONS).map(([name, desc]) => `| \`${name}\` | ${desc} |`),
-    '',
-    `## Quick Integration`,
-    '1. Load the configured Google Fonts in your `<head>`:',
-    '```html',
-    `<link rel="stylesheet" href="${googleFontsUrl}" />`,
-    '```',
-    '2. Import `design-system.css` into your stylesheet entrypoint or framework root:',
-    '```css',
-    `@import './design-system.css';`,
-    '```',
-    '3. Consume `design-tokens.json`, `colors.json`, `typography.json`, `spacing.json`, `shadows.json`, `borders.json`, `animations.json`, `components.json`, `layout-config.json`, or `responsive-config.json` directly in Tailwind config, Style Dictionary, Figma Tokens, or any AI coding workflow.',
-    '',
-    `## Accessibility Note`,
-    `All generated animations honor \`@media (prefers-reduced-motion: reduce)\`.`
+    ...Object.entries(DESIGN_SYSTEM_FILE_DESCRIPTIONS).map(([name, desc]) => `| \`${name}\` | ${desc} |`)
   ].join('\n');
 
   return {
@@ -454,10 +482,172 @@ export function buildDesignSystemFiles(config: BuildexProjectConfig): Record<str
   };
 }
 
+/**
+ * Structured BUILDEX-DESIGN-SYSTEM/ archive layout (design system ONLY — NO full website source code).
+ */
+export function buildStructuredDesignSystemFiles(config: BuildexProjectConfig): Record<string, string> {
+  const flat = buildDesignSystemFiles(config);
+  const spec = config.specification;
+  const c = config.customization;
+  const dsMeta = getDesignSystemMeta(c.uiDesign.style);
+  const parsedColors = JSON.parse(flat['colors.json']);
+  const parsedTypography = JSON.parse(flat['typography.json']);
+  const parsedSpacing = JSON.parse(flat['spacing.json']);
+  const parsedShadows = JSON.parse(flat['shadows.json']);
+  const parsedBorders = JSON.parse(flat['borders.json']);
+  const parsedAnimations = JSON.parse(flat['animations.json']);
+  const parsedComponents = JSON.parse(flat['components.json']);
+  const parsedResponsive = JSON.parse(flat['responsive-config.json']);
+  const parsedLayout = JSON.parse(flat['layout-config.json']);
+  const promptMd = generateBuildexAiPrompt(config, { variant: 0 });
+
+  const modalsObj = {
+    $schema: 'https://buildex.design/schemas/modals.v1.json',
+    borderRadius: parsedBorders.radius.card,
+    background: c.colours.surface,
+    borderColor: c.colours.border,
+    overlayBackdrop: 'rgba(15, 23, 42, 0.52)',
+    elevation: parsedShadows.elevation.lg,
+    animationDurationMs: parsedAnimations.durationMs,
+    accessibility: {
+      role: 'dialog',
+      ariaModal: true,
+      escapeToClose: true,
+      trapFocus: true
+    }
+  };
+
+  const designSystemGuide = [
+    `# ${spec.websiteName} — Design System Guide`,
+    '',
+    `> Design-system specification exported by **BUILDEX**. Contains design tokens, component specs, responsive rules, motion tokens, documentation, and AI prompt only — no full website source code.`,
+    '',
+    `- **Category:** ${spec.category}`,
+    `- **Active UI System:** ${dsMeta.name} (\`${dsMeta.id}\`)`,
+    `- **Tagline:** ${dsMeta.tagline}`,
+    `- **Layout Composition:** ${dsMeta.layoutComposition}`,
+    `- **Palette:** ${c.colours.paletteName}`,
+    `- **Gradient Enabled:** ${c.colours.gradientEnabled ? `Yes (${buildGradientCss(c.colours)})` : 'No'}`,
+    `- **Headings / Body:** ${c.typography.headingFont} / ${c.typography.bodyFont}`,
+    `- **Section Order:** ${(parsedLayout.layoutSections || []).filter((s: any) => s.visible).map((s: any) => s.title).join(' → ') || 'Default'}`
+  ].join('\n');
+
+  const componentGuide = [
+    `# ${spec.websiteName} — Component Guide`,
+    '',
+    '## Buttons',
+    `- Style: **${c.uiDesign.buttonStyle}** · Fill: \`${c.colours.buttonBg}\` · Text: \`${c.colours.buttonText}\` · Radius: \`${parsedBorders.radius.button}\``,
+    '',
+    '## Cards',
+    `- Style: **${c.uiDesign.cardStyle}** · Surface: \`${c.colours.cardBg}\` · Border: \`${c.colours.border}\` · Radius: \`${parsedBorders.radius.card}\``,
+    '',
+    '## Navigation',
+    `- Header: **${c.uiDesign.headerStyle}** · Layout: **${c.uiDesign.navigationStyle}** · Sticky: \`${parsedComponents.header.sticky}\``,
+    '',
+    '## Forms & Modals',
+    `- Input Radius: \`${parsedBorders.radius.input}\` · Focus Ring: \`${parsedShadows.elevation.focusRing}\``,
+    `- Modal Radius: \`${modalsObj.borderRadius}\` · Backdrop: \`${modalsObj.overlayBackdrop}\``
+  ].join('\n');
+
+  const implementationGuide = [
+    `# ${spec.websiteName} — Implementation Guide`,
+    '',
+    '1. Load the Google Fonts stylesheet listed in `design-tokens/typography.json`.',
+    '2. Import `design-system.css` at your stylesheet root so CSS custom properties apply globally.',
+    '3. Map `design-tokens/colors.json`, `spacing.json`, `shadows.json`, and `borders.json` into your theme config.',
+    '4. Apply the component rules from `components/*.json` to buttons, cards, forms, navigation, and modals.',
+    '5. Implement breakpoints from `responsive/breakpoints.json` and honor `@media (prefers-reduced-motion: reduce)`.',
+    '6. Optionally paste `prompts/personalized-ai-prompt.md` into your preferred AI coding tool to scaffold your app.'
+  ].join('\n');
+
+  const files: Record<string, string> = {
+    'design-tokens/colors.json': JSON.stringify(parsedColors, null, 2),
+    'design-tokens/typography.json': JSON.stringify(parsedTypography, null, 2),
+    'design-tokens/spacing.json': JSON.stringify(parsedSpacing, null, 2),
+    'design-tokens/shadows.json': JSON.stringify(parsedShadows, null, 2),
+    'design-tokens/borders.json': JSON.stringify(parsedBorders, null, 2),
+    'components/buttons.json': JSON.stringify(parsedComponents.button, null, 2),
+    'components/cards.json': JSON.stringify(parsedComponents.card, null, 2),
+    'components/forms.json': JSON.stringify(parsedComponents.form, null, 2),
+    'components/navigation.json': JSON.stringify({ ...parsedComponents.header, layoutSections: parsedLayout.layoutSections }, null, 2),
+    'components/modals.json': JSON.stringify(modalsObj, null, 2),
+    'responsive/breakpoints.json': JSON.stringify(parsedResponsive.breakpoints, null, 2),
+    'responsive/responsive-rules.json': JSON.stringify(parsedResponsive.rules, null, 2),
+    'animations/transitions.json': JSON.stringify(
+      {
+        durationMs: parsedAnimations.durationMs,
+        delayMs: parsedAnimations.delayMs,
+        easing: parsedAnimations.easing,
+        direction: parsedAnimations.direction,
+        pageTransitions: parsedAnimations.effects.pageTransitions
+      },
+      null,
+      2
+    ),
+    'animations/motion-settings.json': JSON.stringify(parsedAnimations, null, 2),
+    'documentation/design-system-guide.md': designSystemGuide,
+    'documentation/component-guide.md': componentGuide,
+    'documentation/implementation-guide.md': implementationGuide,
+    'prompts/personalized-ai-prompt.md': promptMd,
+    'design-system.css': flat['design-system.css']
+  };
+
+  const manifestObj = {
+    $schema: 'https://buildex.design/schemas/manifest.v1.json',
+    archiveRoot: 'BUILDEX-DESIGN-SYSTEM',
+    packageType: 'design-system-only',
+    includesWebsiteSourceCode: false,
+    project: {
+      name: spec.websiteName,
+      category: spec.category,
+      purpose: spec.purpose,
+      designSystem: dsMeta.name,
+      designSystemId: dsMeta.id,
+      pagesCount: (c.pages || []).filter((p) => p.enabled).length,
+      sectionsCount: (c.layoutSections || []).filter((s) => s.visible).length
+    },
+    exportedBy: 'BUILDEX Design System Studio',
+    exportedAt: new Date().toISOString(),
+    files: Object.keys(files).concat('manifest.json')
+  };
+
+  files['manifest.json'] = JSON.stringify(manifestObj, null, 2);
+  return files;
+}
+
+export function validateDesignSystemPackage(files: Record<string, string>): {
+  valid: boolean;
+  jsonChecked: number;
+  errors: string[];
+} {
+  const errors: string[] = [];
+  let jsonChecked = 0;
+
+  for (const [path, content] of Object.entries(files)) {
+    if (!content || content.trim().length === 0) {
+      errors.push(`Empty file: ${path}`);
+      continue;
+    }
+    if (path.endsWith('.json')) {
+      jsonChecked++;
+      try {
+        JSON.parse(content);
+      } catch (err: any) {
+        errors.push(`Invalid JSON in ${path}: ${err.message}`);
+      }
+    }
+  }
+
+  return { valid: errors.length === 0, jsonChecked, errors };
+}
+
 export function listDesignSystemFileMeta(files: Record<string, string>): DesignSystemFileMeta[] {
   return Object.entries(files).map(([filename, content]) => ({
     filename,
-    description: DESIGN_SYSTEM_FILE_DESCRIPTIONS[filename] || 'Design system specification file.',
+    description:
+      STRUCTURED_FILE_DESCRIPTIONS[filename] ||
+      DESIGN_SYSTEM_FILE_DESCRIPTIONS[filename] ||
+      'Design system specification file.',
     sizeBytes: new TextEncoder().encode(content).byteLength
   }));
 }

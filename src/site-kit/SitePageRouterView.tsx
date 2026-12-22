@@ -13,13 +13,13 @@ import {
 import { SiteHero } from './SiteHero';
 import { SiteCatalog } from './SiteCatalog';
 import { SiteLmsWorkspace } from './SiteLmsWorkspace';
+import { SiteDynamicSection, SiteSectionFrame } from './SiteSections';
 import type {
   SiteCatalogItem,
   SiteCopyLocale,
   SiteFeatureRef,
   SiteMetaConfig,
-  SiteRouteItem,
-  SiteUxCanvasNode
+  SiteRouteItem
 } from './types';
 
 export interface SitePageRouterViewProps {
@@ -39,6 +39,9 @@ export interface SitePageRouterViewProps {
   onClearCart: () => void;
   onNotify: (msg: string) => void;
   mode?: 'preview' | 'standalone';
+  selectedSectionId?: string | null;
+  inspectMode?: boolean;
+  onSelectSection?: (sectionId: string) => void;
 }
 
 const LMS_ROUTE_SLUGS = new Set([
@@ -90,7 +93,10 @@ export function SitePageRouterView({
   onAddToCart,
   onClearCart,
   onNotify,
-  mode = 'standalone'
+  mode = 'standalone',
+  selectedSectionId = null,
+  inspectMode = false,
+  onSelectSection
 }: SitePageRouterViewProps) {
   // Contact Form state
   const [name, setName] = useState('');
@@ -723,6 +729,115 @@ export function SitePageRouterView({
   }
 
   // DEFAULT / CUSTOM / HOME / SHOP / SERVICES / PORTFOLIO / DASHBOARD / FEATURE PAGES
+  const configuredSections =
+    activeRoute === homeSlug && Array.isArray(siteMeta.layoutSections) && siteMeta.layoutSections.length > 0
+      ? siteMeta.layoutSections.filter((s) => s.visible !== false)
+      : null;
+
+  if (configuredSections && configuredSections.length > 0) {
+    return (
+      <div className="space-y-6 pb-10">
+        {configuredSections.map((sec) => {
+          if (sec.type === 'hero') {
+            return (
+              <SiteSectionFrame
+                key={sec.id}
+                section={sec}
+                siteMeta={siteMeta}
+                selected={selectedSectionId === sec.id}
+                inspectMode={inspectMode}
+                onSelect={onSelectSection}
+              >
+                <SiteHero
+                  siteMeta={{
+                    ...siteMeta,
+                    alignment: sec.alignment || siteMeta.alignment,
+                    heroLayout: sec.layoutMode === 'split-screen' ? 'Split screen' : siteMeta.heroLayout
+                  }}
+                  activePage={{
+                    ...(matchedRoute || { slug: homeSlug, name: sec.title, purpose: sec.subtitle || siteMeta.purpose }),
+                    name: sec.title || siteMeta.brand,
+                    purpose: sec.subtitle || siteMeta.purpose
+                  }}
+                  activeRole={activeRole}
+                  routes={routes}
+                  itemCount={catalogItems.length}
+                  copy={{
+                    ...copy,
+                    getStarted: sec.ctaLabel || copy.getStarted,
+                    learnMore: sec.secondaryCtaLabel || copy.learnMore
+                  }}
+                  onPrimary={() => {
+                    const next = routes.find((r) => r.slug === '/shop') || routes.find((r) => r.slug !== activeRoute);
+                    if (next) onNavigate(next.slug);
+                    else onNotify('Primary action triggered');
+                  }}
+                  onSecondary={() => {
+                    const target = routes.find((r) => r.slug === '/about' || r.slug === '/contact');
+                    if (target) onNavigate(target.slug);
+                    else onNotify(`${siteMeta.brand} capabilities ready`);
+                  }}
+                />
+              </SiteSectionFrame>
+            );
+          }
+
+          if (sec.type === 'catalog') {
+            return (
+              <SiteSectionFrame
+                key={sec.id}
+                section={sec}
+                siteMeta={siteMeta}
+                selected={selectedSectionId === sec.id}
+                inspectMode={inspectMode}
+                onSelect={onSelectSection}
+              >
+                <div className="space-y-4">
+                  <div className={`space-y-1 text-${sec.alignment || 'left'}`}>
+                    <h2 className="text-xl sm:text-2xl font-bold" style={{ color: 'var(--heading-color)' }}>
+                      {sec.title}
+                    </h2>
+                    {sec.subtitle && <p className="text-xs sm:text-sm opacity-85">{sec.subtitle}</p>}
+                  </div>
+                  <SiteCatalog
+                    siteMeta={{
+                      ...siteMeta,
+                      gridStructure:
+                        sec.layoutMode === '2-column' || sec.columns === 2
+                          ? '2-column'
+                          : sec.columns === 4
+                          ? '4-column'
+                          : siteMeta.gridStructure
+                    }}
+                    catalogItems={catalogItems}
+                    copy={copy}
+                    onAddToCart={onAddToCart}
+                    onNotify={onNotify}
+                  />
+                </div>
+              </SiteSectionFrame>
+            );
+          }
+
+          return (
+            <SiteDynamicSection
+              key={sec.id}
+              section={sec}
+              siteMeta={siteMeta}
+              features={features}
+              routes={routes}
+              onNavigate={onNavigate}
+              onNotify={onNotify}
+              selected={selectedSectionId === sec.id}
+              inspectMode={inspectMode}
+              onSelect={onSelectSection}
+            />
+          );
+        })}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-7 pb-10">
       <SiteHero
@@ -773,104 +888,6 @@ export function SitePageRouterView({
               ))}
             </div>
           )}
-        </section>
-      )}
-
-      {activeRoute === homeSlug && Array.isArray(siteMeta.uxArchitecture?.canvas?.desktop) && siteMeta.uxArchitecture.canvas.desktop.some((n: SiteUxCanvasNode) => n.props.visible !== false) && (
-        <section className="space-y-4" aria-label="UX Architecture Flow">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold" style={{ color: 'var(--heading-color)' }}>
-              UX Architecture &amp; Interactive Flows
-            </h2>
-            <span
-              className="bx-badge px-2.5 py-0.5 rounded-full text-[11px] font-semibold"
-              style={{ backgroundColor: 'var(--secondary-color)', color: 'var(--primary-color)' }}
-            >
-              {siteMeta.uxArchitecture.canvas.desktop.filter((n: SiteUxCanvasNode) => n.props.visible !== false).length} Active UX Blocks
-            </span>
-          </div>
-          <div className="grid grid-cols-12 gap-4">
-            {siteMeta.uxArchitecture.canvas.desktop
-              .filter((n: SiteUxCanvasNode) => n.props.visible !== false && !n.componentId.includes('header') && !n.componentId.includes('footer') && !n.componentId.includes('hero'))
-              .map((node: SiteUxCanvasNode) => {
-                const colSpanClass =
-                  node.props.width === '1/3'
-                    ? 'col-span-12 md:col-span-4'
-                    : node.props.width === '1/2'
-                    ? 'col-span-12 md:col-span-6'
-                    : node.props.width === '2/3'
-                    ? 'col-span-12 md:col-span-8'
-                    : 'col-span-12';
-                const alignClass =
-                  node.props.alignment === 'center'
-                    ? 'text-center items-center'
-                    : node.props.alignment === 'right'
-                    ? 'text-right items-end'
-                    : 'text-left items-start';
-                const padClass =
-                  node.props.padding === 'compact' ? 'p-3' : node.props.padding === 'spacious' ? 'p-6' : 'p-4';
-                return (
-                  <article
-                    key={node.id}
-                    className={`${colSpanClass} bx-card bx-scroll-item ${padClass} flex flex-col gap-2 ${alignClass}`}
-                  >
-                    <div className="flex items-center justify-between w-full gap-2">
-                      <span
-                        className="text-[10px] font-bold uppercase tracking-wider bx-label"
-                        style={{ color: 'var(--accent-color)' }}
-                      >
-                        {node.category} · {node.variant}
-                      </span>
-                      {node.props.clickAction && (
-                        <span
-                          className="bx-badge px-2 py-0.5 rounded-full text-[10px] font-semibold"
-                          style={{ backgroundColor: 'var(--secondary-color)', color: 'var(--primary-color)' }}
-                        >
-                          {node.props.clickAction}
-                        </span>
-                      )}
-                    </div>
-                    <h3 className="text-sm font-bold" style={{ color: 'var(--heading-color)' }}>
-                      {node.label}
-                    </h3>
-                    {node.componentId.includes('search') ? (
-                      <div className="w-full flex gap-2">
-                        <input
-                          type="search"
-                          placeholder={`Search ${siteMeta.brand}...`}
-                          className="flex-1 px-3 py-1.5 rounded-lg border text-xs bg-transparent"
-                          style={{ borderColor: 'var(--border-color)', color: 'var(--body-color)' }}
-                        />
-                        <button
-                          type="button"
-                          onClick={() => onNotify(`Searched via ${node.label}`)}
-                          className="bx-btn-primary px-3 py-1.5 text-xs font-semibold"
-                        >
-                          Search
-                        </button>
-                      </div>
-                    ) : (
-                      <div className="w-full flex flex-wrap items-center justify-between gap-2 pt-1">
-                        <span className="text-xs opacity-80">
-                          {node.props.interactionState || 'default'} · {node.props.responsiveBehavior || 'stack-mobile'}
-                        </span>
-                        <button
-                          type="button"
-                          onClick={() =>
-                            node.props.destination
-                              ? onNavigate(node.props.destination)
-                              : onNotify(`Interacted with ${node.label} (${node.variant})`)
-                          }
-                          className="bx-btn-secondary px-3 py-1 text-[11px] font-semibold"
-                        >
-                          {node.props.clickAction === 'navigate' ? 'Open View' : `Trigger ${node.variant}`}
-                        </button>
-                      </div>
-                    )}
-                  </article>
-                );
-              })}
-          </div>
         </section>
       )}
 

@@ -23,13 +23,17 @@ import {
   CheckCircle2
 } from 'lucide-react';
 import { BuildexApi } from '../../services/api';
-import { SupabaseProjectService } from '../../services/supabaseProjects';
-import { isSupabaseConfigured } from '../../lib/supabase';
 import { useToast } from '../../context/ToastContext';
-import { LiveDesignPreview } from './LiveDesignPreview';
 import { getDesignSystemKey, getDesignSystemMeta } from '../../../shared/design-systems';
 import { generateBuildexAiPrompt, buildContrastRatio } from '../../../shared/prompt-generator';
-import { buildDesignSystemFiles, listDesignSystemFileMeta, buildDesignSystemFolderName } from '../../../shared/design-system-export';
+import {
+  buildStructuredDesignSystemFiles,
+  listDesignSystemFileMeta,
+  buildDesignSystemFolderName
+} from '../../../shared/design-system-export';
+import { analyzeDesignQuality } from '../../../shared/design-quality';
+import { generateStructuredDesignSystemZip } from '../../services/designSystemZip';
+import { LiveDesignPreview } from './LiveDesignPreview';
 import { ensureGoogleFontsLoaded, normalizeCustomization } from '../../styles/tokens';
 import { Button } from '../ui/Button';
 import { Card } from '../ui/Card';
@@ -95,9 +99,10 @@ export const StepResults: React.FC<StepResultsProps> = ({
   const [copiedHex, setCopiedHex] = useState<string | null>(null);
 
   const designFilesMeta = useMemo(
-    () => listDesignSystemFileMeta(buildDesignSystemFiles(fullConfig)),
+    () => listDesignSystemFileMeta(buildStructuredDesignSystemFiles(fullConfig)),
     [fullConfig]
   );
+  const liveQuality = useMemo(() => analyzeDesignQuality(spec, c), [spec, c]);
 
   // Ensure configured Google Fonts load so Typography Preview specimen renders truthfully
   useEffect(() => {
@@ -151,14 +156,11 @@ export const StepResults: React.FC<StepResultsProps> = ({
     const nextVariant = promptVariant + 1;
     setRegeneratingPrompt(true);
     try {
-      let nextPrompt = generateBuildexAiPrompt(fullConfig, { variant: nextVariant });
-      if (projectId && !isSupabaseConfigured) {
+      if (projectId) {
         const res = await BuildexApi.generateAiPrompt(projectId, { config: fullConfig, variant: nextVariant });
-        nextPrompt = res.prompt;
-      }
-      setPromptText(nextPrompt);
-      if (projectId && isSupabaseConfigured) {
-        SupabaseProjectService.saveGeneratedPrompt(projectId, nextPrompt).catch(() => {});
+        setPromptText(res.prompt);
+      } else {
+        setPromptText(generateBuildexAiPrompt(fullConfig, { variant: nextVariant }));
       }
       setPromptVariant(nextVariant);
       notify('Personalized AI prompt regenerated.', 'success');
@@ -173,27 +175,20 @@ export const StepResults: React.FC<StepResultsProps> = ({
   };
 
   const handleDownloadDesignZip = async () => {
-    if (!projectId) return;
     setZipLoading(true);
     setZipComplete(null);
     setZipProgress(10);
-    setZipStatus('Preparing reusable design system files...');
+    setZipStatus('Preparing structured BUILDEX-DESIGN-SYSTEM/ archive...');
     try {
-      const res = await BuildexApi.downloadDesignSystemZip(projectId, {
-        onProgress: (pct, detail) => {
-          setZipProgress(pct);
-          setZipStatus(detail);
-        }
+      const res = await generateStructuredDesignSystemZip(fullConfig, (pct, detail) => {
+        setZipProgress(pct);
+        setZipStatus(detail);
       });
       triggerDownload(res.blobUrl, res.filename);
-      setZipComplete(`${res.filename} (${res.fileCount} design-system files · ${Math.max(1, Math.round(res.byteLength / 1024))} KB)`);
-      if (isSupabaseConfigured && projectId) {
-        SupabaseProjectService.recordDesignSystemExport(projectId, res.filename, {
-          fileCount: res.fileCount,
-          byteLength: res.byteLength
-        }).catch(() => {});
-      }
-      notify('Design System ZIP downloaded!', 'success');
+      setZipComplete(
+        `${res.filename} (${res.fileCount} files · ${res.jsonValidated} JSON validated · ${Math.max(1, Math.round(res.byteLength / 1024))} KB)`
+      );
+      notify('BUILDEX-DESIGN-SYSTEM ZIP downloaded!', 'success');
     } catch (err: any) {
       notify(err.message || 'Design System ZIP export failed.', 'error');
       setZipStatus('');
@@ -251,15 +246,15 @@ export const StepResults: React.FC<StepResultsProps> = ({
               </Badge>
               <Badge tone="lavender">{dsMeta.name}</Badge>
               <Badge tone="copper">{spec.category}</Badge>
-              {qualityResult && (
-                <Badge tone="neutral">Quality Score: {qualityResult.score}/100</Badge>
-              )}
+              <Badge tone={liveQuality.overallScore >= 85 ? 'success' : liveQuality.overallScore >= 65 ? 'warning' : 'error'}>
+                Quality Score: {liveQuality.overallScore}/100 ({liveQuality.grade})
+              </Badge>
             </div>
             <h2 className="font-display text-3xl sm:text-4xl font-bold text-[#182238]">
               {spec.websiteName} Design System &amp; AI Prompt
             </h2>
             <p className="text-xs sm:text-sm text-[#657087] max-w-2xl leading-relaxed">
-              Your interactive website design is complete. Inspect the live responsive preview, copy your personalized AI implementation prompt, or download the reusable 12-file Design System ZIP.
+              Your interactive website design is complete. Inspect the live responsive preview, copy your personalized AI implementation prompt, or download the structured <strong>BUILDEX-DESIGN-SYSTEM/</strong> ZIP ({designFilesMeta.length} files, design system only).
             </p>
           </div>
 
@@ -301,8 +296,15 @@ export const StepResults: React.FC<StepResultsProps> = ({
         )}
       </Card>
 
-      {/* Interactive Website Design Preview */}
-      {projectId && (
+      {/* Interactive Website Design Preview (uses real PreviewFramePage sync — works offline & on Vercel!) */}
+      <div className="h-[700px]">
+        <LiveDesignPreview
+          spec={spec}
+          customization={c}
+        />
+      </div>
+
+      {false && projectId && (
         <Card padding="none" className="overflow-hidden shadow-[0_18px_46px_-22px_rgba(24,34,56,0.16)]">
           <div className="px-4 py-3 border-b border-[#E8E7ED] bg-[#F8F7F4] flex flex-wrap items-center justify-between gap-3">
             <div className="flex items-center gap-2">
@@ -340,69 +342,59 @@ export const StepResults: React.FC<StepResultsProps> = ({
               <Button size="xs" variant="outline" onClick={() => setPreviewKey((k) => k + 1)} leftIcon={<RefreshCw className="w-3.5 h-3.5" />}>
                 Reload
               </Button>
-              {!isSupabaseConfigured && (
-                <a
-                  href={previewUrl}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-[#E8E7ED] bg-white text-[11px] font-semibold text-[#182238] hover:border-[#8B7CF6] transition"
-                >
-                  <ExternalLink className="w-3.5 h-3.5 text-[#8B7CF6]" />
-                  <span>Full Tab</span>
-                </a>
-              )}
+              <a
+                href={previewUrl}
+                target="_blank"
+                rel="noreferrer"
+                className="inline-flex items-center gap-1 px-2.5 py-1.5 rounded-xl border border-[#E8E7ED] bg-white text-[11px] font-semibold text-[#182238] hover:border-[#8B7CF6] transition"
+              >
+                <ExternalLink className="w-3.5 h-3.5 text-[#8B7CF6]" />
+                <span>Full Tab</span>
+              </a>
             </div>
           </div>
 
-          {isSupabaseConfigured ? (
-            <div className="p-3 bg-[#F1EFFA]/35">
-              <LiveDesignPreview key={previewKey} spec={spec} customization={c} />
-            </div>
-          ) : (
-            <>
-              {enabledPages.length > 0 && (
-                <div className="px-4 py-2.5 border-b border-[#E8E7ED] bg-white flex flex-wrap items-center gap-1.5">
-                  <span className="text-[11px] font-bold text-[#657087] flex items-center gap-1 mr-1">
-                    <Layers className="w-3.5 h-3.5 text-[#8B7CF6]" />
-                    Page Explorer:
-                  </span>
-                  {enabledPages.map((pg) => (
-                    <button
-                      key={pg.slug}
-                      type="button"
-                      onClick={() => navigatePreviewRoute(pg.slug)}
-                      className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${
-                        activeRoute === pg.slug
-                          ? 'bg-[#182238] text-white border-[#182238]'
-                          : 'bg-[#F8F7F4] text-[#182238] border-[#E8E7ED] hover:border-[#8B7CF6]'
-                      }`}
-                    >
-                      {pg.name}
-                    </button>
-                  ))}
-                </div>
-              )}
-
-              <div className="p-4 bg-[#F1EFFA]/45 flex justify-center overflow-auto">
-                <div
-                  className="bg-white border border-[#E8E7ED] rounded-2xl overflow-hidden shadow-md transition-all duration-200"
-                  style={{
-                    width: viewport === 'desktop' ? '100%' : viewport === 'tablet' ? 768 : 390,
-                    height: 540,
-                    maxWidth: '100%'
-                  }}
+          {enabledPages.length > 0 && (
+            <div className="px-4 py-2.5 border-b border-[#E8E7ED] bg-white flex flex-wrap items-center gap-1.5">
+              <span className="text-[11px] font-bold text-[#657087] flex items-center gap-1 mr-1">
+                <Layers className="w-3.5 h-3.5 text-[#8B7CF6]" />
+                Page Explorer:
+              </span>
+              {enabledPages.map((pg) => (
+                <button
+                  key={pg.slug}
+                  type="button"
+                  onClick={() => navigatePreviewRoute(pg.slug)}
+                  className={`px-2.5 py-1 rounded-full text-[11px] font-semibold border transition ${
+                    activeRoute === pg.slug
+                      ? 'bg-[#182238] text-white border-[#182238]'
+                      : 'bg-[#F8F7F4] text-[#182238] border-[#E8E7ED] hover:border-[#8B7CF6]'
+                  }`}
                 >
-                  <iframe
-                    key={previewKey}
-                    ref={iframeRef}
-                    src={previewUrl}
-                    title="Live Application Preview"
-                    className="w-full h-full border-none"
-                  />
-                </div>
-              </div>
-            </>
+                  {pg.name}
+                </button>
+              ))}
+            </div>
           )}
+
+          <div className="p-4 bg-[#F1EFFA]/45 flex justify-center overflow-auto">
+            <div
+              className="bg-white border border-[#E8E7ED] rounded-2xl overflow-hidden shadow-md transition-all duration-200"
+              style={{
+                width: viewport === 'desktop' ? '100%' : viewport === 'tablet' ? 768 : 390,
+                height: 540,
+                maxWidth: '100%'
+              }}
+            >
+              <iframe
+                key={previewKey}
+                ref={iframeRef}
+                src={previewUrl}
+                title="Live Application Preview"
+                className="w-full h-full border-none"
+              />
+            </div>
+          </div>
         </Card>
       )}
 

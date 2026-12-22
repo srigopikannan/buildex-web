@@ -27,33 +27,6 @@ export interface SiteCatalogItem {
   metric: string;
 }
 
-export interface SiteUxCanvasNode {
-  id: string;
-  componentId: string;
-  category: string;
-  variant: string;
-  label: string;
-  locked?: boolean;
-  props: {
-    width?: 'full' | '2/3' | '1/2' | '1/3' | 'auto';
-    height?: 'compact' | 'standard' | 'tall';
-    columns?: 1 | 2 | 3 | 4;
-    alignment?: 'left' | 'center' | 'right';
-    padding?: 'compact' | 'balanced' | 'spacious';
-    margin?: 'none' | 'sm' | 'md' | 'lg';
-    visible?: boolean;
-    clickAction?: 'navigate' | 'open-modal' | 'scroll' | 'submit' | 'filter' | 'toggle';
-    destination?: string;
-    interactionState?: 'default' | 'hover-elevated' | 'active-pill' | 'loading-capable';
-    navigationType?: 'horizontal' | 'centered' | 'sidebar' | 'drawer' | 'tabs';
-    dropdownBehavior?: 'hover' | 'click' | 'mega-menu' | 'none';
-    fields?: string[];
-    validationBehavior?: 'live' | 'on-submit' | 'inline-strict';
-    submitAction?: 'toast' | 'redirect' | 'api-post';
-    responsiveBehavior?: 'stack-mobile' | 'scroll-x' | 'collapse-drawer' | 'hide-mobile';
-  };
-}
-
 export interface SiteMetaConfig {
   brand: string;
   category: string;
@@ -116,6 +89,33 @@ export interface SiteMetaConfig {
     direction?: string;
   };
   uxArchitecture?: any;
+  layoutSections?: Array<{
+    id: string;
+    type: string;
+    title: string;
+    subtitle?: string;
+    visible: boolean;
+    layoutMode: string;
+    padding: string;
+    alignment?: 'left' | 'center' | 'right';
+    useGradient?: boolean;
+    columns?: number;
+    ctaLabel?: string;
+    secondaryCtaLabel?: string;
+    backgroundTone?: string;
+    order?: number;
+  }>;
+  gradient?: {
+    enabled: boolean;
+    css: string;
+    targets: {
+      background?: boolean;
+      hero?: boolean;
+      buttons?: boolean;
+      cards?: boolean;
+      sections?: boolean;
+    };
+  };
   seo?: {
     siteTitle?: string;
     metaDescription?: string;

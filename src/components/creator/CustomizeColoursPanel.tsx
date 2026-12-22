@@ -553,80 +553,332 @@ export const CustomizeColoursPanel: React.FC<CustomizeColoursPanelProps> = ({
         )}
       </div>
 
-      {/* Gradient Creator */}
-      <div className="p-3.5 rounded-2xl bg-[#F8F7F4] border border-[#E8E7ED] space-y-3">
-        <div className="flex items-center justify-between">
-          <span className="text-xs font-bold text-[#182238] flex items-center gap-1.5">
-            <Sparkles className="w-3.5 h-3.5 text-[#8B7CF6]" />
-            <span>Gradient Creator</span>
-          </span>
-          <button
-            type="button"
-            onClick={() =>
-              onChange({
-                ...colours,
-                gradientEnabled: !colours.gradientEnabled,
-                gradientDirection: colours.gradientDirection || '135deg',
-                gradientFrom: colours.gradientFrom || colours.primary,
-                gradientTo: colours.gradientTo || colours.accent
-              })
-            }
-            className={`px-3 py-1 rounded-full text-[11px] font-semibold ${
-              colours.gradientEnabled ? 'bg-[#182238] text-white' : 'bg-white border border-[#E8E7ED] text-[#657087]'
-            }`}
-          >
-            {colours.gradientEnabled ? 'Gradient Active' : 'Enable Gradient'}
-          </button>
-        </div>
+      {/* Gradient Creator — Multi-Stop, Linear/Radial, Angle & Element Targets */}
+      {(() => {
+        const stops =
+          Array.isArray(colours.gradientStops) && colours.gradientStops.length >= 2
+            ? colours.gradientStops
+            : [
+                { id: 'stop_1', color: colours.gradientFrom || colours.primary, position: 0 },
+                { id: 'stop_2', color: colours.gradientTo || colours.accent, position: 100 }
+              ];
+        const gradType = colours.gradientType === 'radial' ? 'radial' : 'linear';
+        const gradAngle =
+          typeof colours.gradientAngle === 'number'
+            ? colours.gradientAngle
+            : parseInt(String(colours.gradientDirection || '135').replace(/[^\d]/g, ''), 10) || 135;
+        const targets = {
+          background: false,
+          hero: true,
+          buttons: true,
+          cards: false,
+          sections: true,
+          ...(colours.gradientTargets || {})
+        };
+        const sortedStopsCss = [...stops]
+          .sort((a, b) => a.position - b.position)
+          .map((s) => `${s.color} ${s.position}%`)
+          .join(', ');
+        const liveGradientCss =
+          gradType === 'radial'
+            ? `radial-gradient(circle at 50% 35%, ${sortedStopsCss})`
+            : `linear-gradient(${gradAngle}deg, ${sortedStopsCss})`;
 
-        <div
-          className="h-10 rounded-xl border border-black/10"
-          style={{
-            background: `linear-gradient(${colours.gradientDirection || '135deg'}, ${colours.gradientFrom || colours.primary}, ${colours.gradientTo || colours.accent})`
-          }}
-        />
+        const applyStops = (nextStops: typeof stops) => {
+          const sorted = [...nextStops].sort((a, b) => a.position - b.position);
+          onChange({
+            ...colours,
+            gradientEnabled: true,
+            gradientType: gradType,
+            gradientAngle: gradAngle,
+            gradientDirection: `${gradAngle}deg`,
+            gradientFrom: sorted[0]?.color || colours.primary,
+            gradientTo: sorted[sorted.length - 1]?.color || colours.accent,
+            gradientStops: nextStops,
+            gradientTargets: targets
+          });
+        };
 
-        <div className="grid grid-cols-1 sm:grid-cols-3 gap-2.5 text-xs">
-          <div>
-            <label className="block text-[10px] font-semibold text-[#657087] mb-1">Direction</label>
-            <select
-              value={colours.gradientDirection || '135deg'}
-              onChange={(e) => onChange({ ...colours, gradientEnabled: true, gradientDirection: e.target.value })}
-              className="w-full bg-white border border-[#E8E7ED] rounded-lg px-2 py-1.5 text-xs"
+        const GRADIENT_PRESETS: Array<{ name: string; type: 'linear' | 'radial'; angle: number; stops: Array<{ color: string; position: number }> }> = [
+          { name: 'Midnight Purple', type: 'linear', angle: 135, stops: [{ color: '#0F172A', position: 0 }, { color: '#4C1D95', position: 55 }, { color: '#8B5CF6', position: 100 }] },
+          { name: 'Studio Lavender', type: 'linear', angle: 135, stops: [{ color: '#5B4BC4', position: 0 }, { color: '#8B7CF6', position: 50 }, { color: '#A8C5F5', position: 100 }] },
+          { name: 'Oceanic Cyan', type: 'linear', angle: 120, stops: [{ color: '#0C4A6E', position: 0 }, { color: '#0284C7', position: 50 }, { color: '#2DD4BF', position: 100 }] },
+          { name: 'Sunset Amber', type: 'linear', angle: 135, stops: [{ color: '#BE123C', position: 0 }, { color: '#F97316', position: 60 }, { color: '#FBBF24', position: 100 }] },
+          { name: 'Emerald Aurora', type: 'radial', angle: 135, stops: [{ color: '#065F46', position: 0 }, { color: '#10B981', position: 55 }, { color: '#0F172A', position: 100 }] },
+          { name: 'Obsidian Gold', type: 'linear', angle: 145, stops: [{ color: '#18181B', position: 0 }, { color: '#3F3F46', position: 55 }, { color: '#C59B4F', position: 100 }] }
+        ];
+
+        return (
+          <div className="p-3.5 rounded-2xl bg-[#F8F7F4] border border-[#E8E7ED] space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-xs font-bold text-[#182238] flex items-center gap-1.5">
+                <Sparkles className="w-3.5 h-3.5 text-[#8B7CF6]" />
+                <span>Advanced Gradient Editor</span>
+              </span>
+              <button
+                type="button"
+                onClick={() =>
+                  onChange({
+                    ...colours,
+                    gradientEnabled: !colours.gradientEnabled,
+                    gradientType: gradType,
+                    gradientAngle: gradAngle,
+                    gradientDirection: `${gradAngle}deg`,
+                    gradientFrom: stops[0]?.color || colours.primary,
+                    gradientTo: stops[stops.length - 1]?.color || colours.accent,
+                    gradientStops: stops,
+                    gradientTargets: targets
+                  })
+                }
+                className={`px-3 py-1 rounded-full text-[11px] font-semibold transition ${
+                  colours.gradientEnabled ? 'bg-[#182238] text-white' : 'bg-white border border-[#E8E7ED] text-[#657087]'
+                }`}
+              >
+                {colours.gradientEnabled ? 'Gradient Active' : 'Enable Gradient'}
+              </button>
+            </div>
+
+            {/* Live Gradient Preview */}
+            <div
+              className="h-14 rounded-xl border border-black/10 flex items-end justify-between p-2.5 text-white shadow-inner"
+              style={{ background: liveGradientCss }}
             >
-              <option value="135deg">Diagonal (135°)</option>
-              <option value="90deg">Left to Right (90°)</option>
-              <option value="180deg">Top to Bottom (180°)</option>
-              <option value="45deg">Upward Diagonal (45°)</option>
-              <option value="225deg">Reverse Diagonal (225°)</option>
-            </select>
-          </div>
-          <div>
-            <label className="block text-[10px] font-semibold text-[#657087] mb-1">From Colour</label>
-            <div className="flex items-center gap-1.5 bg-white border border-[#E8E7ED] rounded-lg px-2 py-1">
-              <input
-                type="color"
-                value={colours.gradientFrom || colours.primary}
-                onChange={(e) => onChange({ ...colours, gradientEnabled: true, gradientFrom: e.target.value.toUpperCase() })}
-                className="w-5 h-5 border-none p-0 cursor-pointer"
-              />
-              <span className="font-mono-code text-[11px]">{colours.gradientFrom || colours.primary}</span>
+              <span className="text-[10px] font-mono-code bg-black/35 backdrop-blur-xs px-2 py-0.5 rounded-md truncate max-w-full">
+                {liveGradientCss}
+              </span>
+            </div>
+
+            {/* Gradient Presets */}
+            <div className="space-y-1">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#657087]">Gradient Presets</span>
+              <div className="grid grid-cols-2 sm:grid-cols-3 gap-1.5">
+                {GRADIENT_PRESETS.map((preset) => {
+                  const css =
+                    preset.type === 'radial'
+                      ? `radial-gradient(circle, ${preset.stops.map((s) => `${s.color} ${s.position}%`).join(', ')})`
+                      : `linear-gradient(${preset.angle}deg, ${preset.stops.map((s) => `${s.color} ${s.position}%`).join(', ')})`;
+                  return (
+                    <button
+                      key={preset.name}
+                      type="button"
+                      onClick={() => {
+                        const mapped = preset.stops.map((s, idx) => ({ id: `stop_${Date.now()}_${idx}`, ...s }));
+                        onChange({
+                          ...colours,
+                          gradientEnabled: true,
+                          gradientType: preset.type,
+                          gradientAngle: preset.angle,
+                          gradientDirection: `${preset.angle}deg`,
+                          gradientFrom: mapped[0].color,
+                          gradientTo: mapped[mapped.length - 1].color,
+                          gradientStops: mapped,
+                          gradientTargets: targets
+                        });
+                      }}
+                      className="flex items-center gap-2 p-1.5 rounded-lg bg-white border border-[#E8E7ED] hover:border-[#8B7CF6] text-left transition"
+                    >
+                      <span className="w-6 h-6 rounded-md shrink-0 border border-black/10" style={{ background: css }} />
+                      <span className="text-[10px] font-semibold text-[#182238] truncate">{preset.name}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </div>
+
+            {/* Type + Angle Controls */}
+            <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5 text-xs">
+              <div>
+                <label className="block text-[10px] font-semibold text-[#657087] mb-1">Gradient Type</label>
+                <div className="grid grid-cols-2 gap-1 bg-white p-0.5 rounded-lg border border-[#E8E7ED]">
+                  {(['linear', 'radial'] as const).map((tp) => (
+                    <button
+                      key={tp}
+                      type="button"
+                      onClick={() =>
+                        onChange({
+                          ...colours,
+                          gradientEnabled: true,
+                          gradientType: tp,
+                          gradientAngle: gradAngle,
+                          gradientDirection: `${gradAngle}deg`,
+                          gradientStops: stops,
+                          gradientTargets: targets
+                        })
+                      }
+                      className={`py-1 rounded-md text-[11px] font-semibold capitalize transition ${
+                        gradType === tp ? 'bg-[#182238] text-white' : 'text-[#657087]'
+                      }`}
+                    >
+                      {tp}
+                    </button>
+                  ))}
+                </div>
+              </div>
+              <div>
+                <div className="flex items-center justify-between text-[10px] font-semibold text-[#657087] mb-1">
+                  <span>Angle ({gradAngle}°)</span>
+                  <div className="flex gap-1">
+                    {[45, 90, 135, 180].map((ang) => (
+                      <button
+                        key={ang}
+                        type="button"
+                        onClick={() =>
+                          onChange({
+                            ...colours,
+                            gradientEnabled: true,
+                            gradientType: 'linear',
+                            gradientAngle: ang,
+                            gradientDirection: `${ang}deg`,
+                            gradientStops: stops,
+                            gradientTargets: targets
+                          })
+                        }
+                        className="px-1 rounded bg-white border border-[#E8E7ED] hover:border-[#8B7CF6]"
+                      >
+                        {ang}°
+                      </button>
+                    ))}
+                  </div>
+                </div>
+                <input
+                  type="range"
+                  aria-label="Gradient angle"
+                  min={0}
+                  max={360}
+                  value={gradAngle}
+                  disabled={gradType === 'radial'}
+                  onChange={(e) => {
+                    const ang = Number(e.target.value);
+                    onChange({
+                      ...colours,
+                      gradientEnabled: true,
+                      gradientAngle: ang,
+                      gradientDirection: `${ang}deg`,
+                      gradientStops: stops,
+                      gradientTargets: targets
+                    });
+                  }}
+                  className="w-full accent-[#8B7CF6]"
+                />
+              </div>
+            </div>
+
+            {/* Multi-Stop Colour Stops */}
+            <div className="space-y-1.5">
+              <div className="flex items-center justify-between">
+                <span className="text-[10px] font-bold uppercase tracking-wider text-[#657087]">
+                  Colour Stops ({stops.length})
+                </span>
+                <button
+                  type="button"
+                  onClick={() =>
+                    applyStops([
+                      ...stops,
+                      { id: `stop_${Date.now()}`, color: colours.accent || '#8B7CF6', position: 50 }
+                    ])
+                  }
+                  className="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-white border border-[#E8E7ED] text-[10px] font-semibold text-[#5B4BC4] hover:border-[#8B7CF6]"
+                >
+                  <Plus className="w-3 h-3" />
+                  Add Stop
+                </button>
+              </div>
+              <div className="space-y-1.5">
+                {stops.map((stop, idx) => (
+                  <div key={stop.id} className="flex items-center gap-2 bg-white p-1.5 rounded-xl border border-[#E8E7ED]">
+                    <input
+                      type="color"
+                      aria-label={`Gradient stop ${idx + 1} colour`}
+                      value={/^#[0-9a-f]{6}$/i.test(stop.color) ? stop.color : '#8B7CF6'}
+                      onChange={(e) =>
+                        applyStops(
+                          stops.map((s) => (s.id === stop.id ? { ...s, color: e.target.value.toUpperCase() } : s))
+                        )
+                      }
+                      className="w-6 h-6 rounded border-none cursor-pointer p-0 shrink-0"
+                    />
+                    <input
+                      type="text"
+                      aria-label={`Gradient stop ${idx + 1} HEX`}
+                      value={stop.color}
+                      onChange={(e) =>
+                        applyStops(
+                          stops.map((s) => (s.id === stop.id ? { ...s, color: e.target.value.toUpperCase() } : s))
+                        )
+                      }
+                      className="w-20 text-[11px] font-mono-code bg-[#F8F7F4] border border-[#E8E7ED] rounded-md px-1.5 py-0.5"
+                    />
+                    <input
+                      type="range"
+                      aria-label={`Gradient stop ${idx + 1} position`}
+                      min={0}
+                      max={100}
+                      value={stop.position}
+                      onChange={(e) =>
+                        applyStops(
+                          stops.map((s) => (s.id === stop.id ? { ...s, position: Number(e.target.value) } : s))
+                        )
+                      }
+                      className="flex-1 accent-[#8B7CF6]"
+                    />
+                    <span className="text-[10px] font-mono-code text-[#657087] w-8 text-right">{stop.position}%</span>
+                    {stops.length > 2 && (
+                      <button
+                        type="button"
+                        aria-label={`Remove stop ${idx + 1}`}
+                        onClick={() => applyStops(stops.filter((s) => s.id !== stop.id))}
+                        className="text-[#8A93A6] hover:text-[#D85C67]"
+                      >
+                        <Trash2 className="w-3.5 h-3.5" />
+                      </button>
+                    )}
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            {/* Apply Gradient Targets */}
+            <div className="space-y-1.5 pt-1 border-t border-[#E8E7ED]">
+              <span className="text-[10px] font-bold uppercase tracking-wider text-[#657087]">Apply Gradient To</span>
+              <div className="flex flex-wrap gap-1.5">
+                {(
+                  [
+                    ['hero', 'Hero Banner'],
+                    ['buttons', 'Primary Buttons'],
+                    ['sections', 'CTA / Sections'],
+                    ['cards', 'Cards'],
+                    ['background', 'Page Background']
+                  ] as const
+                ).map(([key, label]) => {
+                  const active = Boolean(targets[key]);
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      onClick={() =>
+                        onChange({
+                          ...colours,
+                          gradientEnabled: true,
+                          gradientStops: stops,
+                          gradientTargets: { ...targets, [key]: !active }
+                        })
+                      }
+                      className={`px-2.5 py-1 rounded-full text-[10px] font-semibold border transition ${
+                        active
+                          ? 'bg-[#182238] text-white border-[#182238]'
+                          : 'bg-white border-[#E8E7ED] text-[#657087] hover:border-[#8B7CF6]'
+                      }`}
+                    >
+                      {active ? '✓ ' : ''}
+                      {label}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
           </div>
-          <div>
-            <label className="block text-[10px] font-semibold text-[#657087] mb-1">To Colour</label>
-            <div className="flex items-center gap-1.5 bg-white border border-[#E8E7ED] rounded-lg px-2 py-1">
-              <input
-                type="color"
-                value={colours.gradientTo || colours.accent}
-                onChange={(e) => onChange({ ...colours, gradientEnabled: true, gradientTo: e.target.value.toUpperCase() })}
-                className="w-5 h-5 border-none p-0 cursor-pointer"
-              />
-              <span className="font-mono-code text-[11px]">{colours.gradientTo || colours.accent}</span>
-            </div>
-          </div>
-        </div>
-      </div>
+        );
+      })()}
     </div>
   );
 };

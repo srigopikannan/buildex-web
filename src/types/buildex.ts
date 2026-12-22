@@ -65,6 +65,20 @@ export interface TypographyConfig {
   textDecoration?: 'none' | 'underline' | 'line-through';
 }
 
+export interface GradientStop {
+  id: string;
+  color: string;
+  position: number;
+}
+
+export interface GradientTargets {
+  background?: boolean;
+  hero?: boolean;
+  buttons?: boolean;
+  cards?: boolean;
+  sections?: boolean;
+}
+
 export interface ColourSystemConfig {
   paletteName: string;
   primary: string;
@@ -83,9 +97,60 @@ export interface ColourSystemConfig {
   cardBg: string;
   footerBg?: string;
   gradientEnabled?: boolean;
+  gradientType?: 'linear' | 'radial';
+  gradientAngle?: number;
   gradientDirection?: string;
   gradientFrom?: string;
   gradientTo?: string;
+  gradientStops?: GradientStop[];
+  gradientTargets?: GradientTargets;
+}
+
+export type LayoutSectionType =
+  | 'hero'
+  | 'catalog'
+  | 'features'
+  | 'stats'
+  | 'testimonials'
+  | 'faq'
+  | 'newsletter'
+  | 'cta'
+  | 'custom';
+
+export type SectionLayoutMode =
+  | 'container'
+  | 'full-width'
+  | '2-column'
+  | '3-column'
+  | 'split-screen'
+  | 'grid'
+  | 'flex-row'
+  | 'flex-col'
+  | 'sidebar';
+
+export interface LayoutSectionConfig {
+  id: string;
+  type: LayoutSectionType;
+  title: string;
+  subtitle?: string;
+  visible: boolean;
+  layoutMode: SectionLayoutMode;
+  padding: 'compact' | 'balanced' | 'spacious';
+  alignment?: 'left' | 'center' | 'right';
+  useGradient?: boolean;
+  columns?: 1 | 2 | 3 | 4;
+  ctaLabel?: string;
+  secondaryCtaLabel?: string;
+  backgroundTone?: 'default' | 'surface' | 'secondary' | 'primary' | 'gradient';
+  order?: number;
+}
+
+export interface AiAssistantMessage {
+  id: string;
+  role: 'user' | 'assistant';
+  content: string;
+  changes?: string[];
+  timestamp: string;
 }
 
 export interface UxCanvasNode {
@@ -342,6 +407,18 @@ export interface BuildexCustomization {
   features?: WebsiteFeatureItem[];
   seo?: SeoConfig;
   uxArchitecture?: UxArchitectureConfig;
+  layoutSections?: LayoutSectionConfig[];
+  aiHistory?: AiAssistantMessage[];
+}
+
+export interface ProjectVersionRecord {
+  id: string;
+  project_id: string;
+  version_number: number;
+  label: string;
+  summary: string;
+  config_snapshot: BuildexProjectConfig | Record<string, any>;
+  created_at: string;
 }
 
 export interface BuildexProjectConfig {

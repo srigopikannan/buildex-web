@@ -3,6 +3,7 @@ import type {
   BuildexCustomization,
   ColourSystemConfig,
   InteractionGroupsConfig,
+  LayoutSectionConfig,
   ProjectSpecification,
   SeoConfig,
   TechStackConfig,
@@ -1078,12 +1079,155 @@ export function getRecommendedCustomization(category: WebsiteCategory, spec?: Pr
   };
 }
 
+export function getDefaultLayoutSections(category: WebsiteCategory, spec?: ProjectSpecification): LayoutSectionConfig[] {
+  const brand = spec?.websiteName || 'Your Brand';
+  const isEcom = category === 'Ecommerce';
+  const isSaaS = category === 'SaaS';
+  const isEdu = category === 'Education';
+  const isPortfolio = category === 'Portfolio';
+
+  const base: LayoutSectionConfig[] = [
+    {
+      id: 'sec_hero',
+      type: 'hero',
+      title: brand,
+      subtitle: spec?.purpose || 'Modern responsive web experience crafted with BUILDEX Design Studio.',
+      visible: true,
+      layoutMode: isPortfolio ? 'split-screen' : isSaaS ? 'container' : isEcom ? 'full-width' : 'container',
+      padding: 'spacious',
+      alignment: isSaaS ? 'center' : 'left',
+      useGradient: isSaaS,
+      columns: 2,
+      ctaLabel: isEcom ? 'Shop Collection' : isEdu ? 'Start Learning' : 'Get Started',
+      secondaryCtaLabel: isEcom ? 'Browse Categories' : 'Explore Features',
+      backgroundTone: isSaaS ? 'gradient' : 'default',
+      order: 0
+    },
+    {
+      id: 'sec_stats',
+      type: 'stats',
+      title: isEcom ? 'Store Highlights' : isEdu ? 'Learning Impact' : 'Key Metrics',
+      subtitle: 'Trusted clarity backed by real-time design tokens and responsive layouts.',
+      visible: true,
+      layoutMode: 'container',
+      padding: 'compact',
+      columns: 4,
+      backgroundTone: 'surface',
+      order: 1
+    },
+    {
+      id: 'sec_catalog',
+      type: 'catalog',
+      title: isEcom ? 'Featured Products' : isPortfolio ? 'Selected Works' : isEdu ? 'Active Courses' : 'Core Offerings',
+      subtitle: isEcom
+        ? 'Browse curated collections with instant search, filtering, and shopping bag preview.'
+        : 'Filterable showcase adapted to your active UI design system and grid layout.',
+      visible: true,
+      layoutMode: isPortfolio ? '2-column' : '3-column',
+      padding: 'balanced',
+      columns: isPortfolio ? 2 : 3,
+      backgroundTone: 'default',
+      order: 2
+    },
+    {
+      id: 'sec_features',
+      type: 'features',
+      title: isEcom ? 'Why Shop With Us' : 'Platform Capabilities',
+      subtitle: 'Designed for speed, accessibility, and seamless cross-device consistency.',
+      visible: true,
+      layoutMode: '3-column',
+      padding: 'balanced',
+      columns: 3,
+      backgroundTone: 'secondary',
+      order: 3
+    },
+    {
+      id: 'sec_testimonials',
+      type: 'testimonials',
+      title: isEcom ? 'Customer Reviews' : 'What Users Say',
+      subtitle: 'Verified feedback structure ready for real customer stories.',
+      visible: true,
+      layoutMode: '3-column',
+      padding: 'balanced',
+      columns: 3,
+      backgroundTone: 'surface',
+      order: 4
+    },
+    {
+      id: 'sec_faq',
+      type: 'faq',
+      title: 'Frequently Asked Questions',
+      subtitle: 'Clear answers to common questions about shipping, accounts, and support.',
+      visible: !isPortfolio,
+      layoutMode: 'container',
+      padding: 'balanced',
+      columns: 1,
+      backgroundTone: 'default',
+      order: 5
+    },
+    {
+      id: 'sec_newsletter',
+      type: 'newsletter',
+      title: isEcom ? 'Join the VIP Drop List' : 'Stay in the Loop',
+      subtitle: isEcom
+        ? 'Get early access to new arrivals and seasonal offers directly in your inbox.'
+        : 'Receive product releases, guides, and updates straight to your email.',
+      visible: true,
+      layoutMode: 'split-screen',
+      padding: 'balanced',
+      columns: 2,
+      ctaLabel: 'Subscribe',
+      backgroundTone: 'secondary',
+      order: 6
+    },
+    {
+      id: 'sec_cta',
+      type: 'cta',
+      title: isEcom ? 'Ready to Upgrade Your Everyday?' : `Start Building with ${brand}`,
+      subtitle: 'Explore the complete experience across desktop, tablet, and mobile.',
+      visible: true,
+      layoutMode: 'full-width',
+      padding: 'balanced',
+      alignment: 'center',
+      useGradient: true,
+      ctaLabel: isEcom ? 'Explore Catalog' : 'Get Started Now',
+      backgroundTone: 'gradient',
+      order: 7
+    }
+  ];
+
+  return base;
+}
+
 export function normalizeCustomization(raw: any, spec?: ProjectSpecification): BuildexCustomization {
   const rec = getRecommendedCustomization(spec?.category || 'Custom', spec);
   const c = raw || {};
+  const rawCol = c.colours || {};
+  const defaultStops = [
+    { id: 'stop_1', color: rawCol.gradientFrom || rawCol.primary || rec.colours.primary, position: 0 },
+    { id: 'stop_2', color: rawCol.gradientTo || rawCol.accent || rec.colours.accent, position: 100 }
+  ];
+
   return {
     typography: { ...rec.typography, ...(c.typography || {}) },
-    colours: { ...rec.colours, ...(c.colours || {}) },
+    colours: {
+      ...rec.colours,
+      ...rawCol,
+      gradientType: rawCol.gradientType === 'radial' ? 'radial' : 'linear',
+      gradientAngle: typeof rawCol.gradientAngle === 'number' ? rawCol.gradientAngle : 135,
+      gradientStops:
+        Array.isArray(rawCol.gradientStops) && rawCol.gradientStops.length >= 2
+          ? rawCol.gradientStops
+          : defaultStops,
+      gradientTargets: {
+        background: false,
+        hero: true,
+        buttons: true,
+        cards: false,
+        sections: true,
+        ...(rawCol.gradientTargets || {})
+      }
+    },
     uiDesign: {
       ...rec.uiDesign,
       ...(c.uiDesign || {}),
@@ -1110,7 +1254,12 @@ export function normalizeCustomization(raw: any, spec?: ProjectSpecification): B
       ...(c.seo || {}),
       keywords: Array.isArray(c.seo?.keywords) ? c.seo.keywords : rec.seo!.keywords
     },
-    uxArchitecture: c.uxArchitecture || getDefaultUxArchitecture(spec?.category || 'Custom')
+    uxArchitecture: c.uxArchitecture || getDefaultUxArchitecture(spec?.category || 'Custom'),
+    layoutSections:
+      Array.isArray(c.layoutSections) && c.layoutSections.length > 0
+        ? c.layoutSections
+        : getDefaultLayoutSections(spec?.category || 'Custom', spec),
+    aiHistory: Array.isArray(c.aiHistory) ? c.aiHistory : []
   };
 }
 
@@ -1165,8 +1314,6 @@ export function buildCssTokenMap(c: BuildexCustomization): Record<string, string
     '--border-color': col.border,
     '--card-bg': col.cardBg,
     '--footer-bg': col.footerBg || col.surface,
-    '--muted-color': col.mutedText || col.bodyText,
-    '--link-color': col.linkColor || col.primary,
     '--hover-color': col.hoverColor || col.accent,
     '--gradient-bg': col.gradientEnabled
       ? `linear-gradient(${col.gradientDirection || '135deg'}, ${col.gradientFrom || col.primary}, ${col.gradientTo || col.accent})`
@@ -1186,7 +1333,6 @@ export function buildCssTokenMap(c: BuildexCustomization): Record<string, string
     '--color-footer': col.footerBg || col.surface,
     // Typography
     '--font-heading': `'${t.headingFont}', system-ui, sans-serif`,
-    '--font-display': `'${t.displayFont || t.headingFont}', system-ui, sans-serif`,
     '--font-subheading': `'${t.subheadingFont}', system-ui, sans-serif`,
     '--font-body': `'${t.bodyFont}', system-ui, sans-serif`,
     '--font-nav': `'${t.navFont}', system-ui, sans-serif`,
