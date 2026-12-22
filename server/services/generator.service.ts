@@ -1013,6 +1013,11 @@ export class AppComponent {
         content: this.loadSiteKitSource('SiteLmsWorkspace.tsx', isTS)
       });
       files.push({
+        path: `src/components/SiteSections.${ext}`,
+        language: isTS ? 'typescript' : 'javascript',
+        content: this.loadSiteKitSource('SiteSections.tsx', isTS)
+      });
+      files.push({
         path: `src/components/PageRouterView.${ext}`,
         language: isTS ? 'typescript' : 'javascript',
         content: this.loadSiteKitSource('SitePageRouterView.tsx', isTS)

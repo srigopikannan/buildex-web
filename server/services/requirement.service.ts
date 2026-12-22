@@ -817,7 +817,9 @@ export class RequirementService {
           const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
           const ogTitle = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']*)["']/i)?.[1];
           const ogSiteName = html.match(/<meta[^>]+property=["']og:site_name["'][^>]+content=["']([^"']*)["']/i)?.[1];
-          title = (ogSiteName || titleMatch?.[1] || ogTitle || parsed.hostname).replace(/\s+/g, ' ').trim().slice(0, 80);
+          const rawTitle = (ogSiteName || titleMatch?.[1] || ogTitle || parsed.hostname).replace(/\s+/g, ' ').trim();
+          const cleanedTitle = rawTitle.split(/\s*(?:\||—|–| - )\s*/)[0].trim();
+          title = domainProfile ? brandName : (cleanedTitle.length >= 3 ? cleanedTitle : rawTitle).slice(0, 60);
 
           const descMatch = html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i);
           const ogDesc = html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']*)["']/i)?.[1];
@@ -849,29 +851,51 @@ export class RequirementService {
             }
           }
 
-          // Discover internal links
-          const seenRoutes = new Set<string>(['/']);
-          pages.push({ path: '/', label: 'Home', isAuthGated: false });
-          for (const m of html.matchAll(/<a[^>]+href=["'](\/[^"'#?]*|https?:\/\/[^"'#?]*)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
-            const href = m[1];
-            const label = m[2].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-            let relPath = href;
-            if (href.startsWith('http')) {
-              try {
-                const u = new URL(href);
-                if (u.hostname !== parsed.hostname) continue;
-                relPath = u.pathname || '/';
-              } catch {
+          // Discover clean internal links (or use verified clean page set for known domains)
+          if (domainProfile) {
+            domainProfile.pages.forEach((label) =>
+              pages.push({
+                path: label === 'Home' ? '/' : `/${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+                label,
+                isAuthGated: /login|signup|account|orders|dashboard/i.test(label)
+              })
+            );
+          } else {
+            const seenRoutes = new Set<string>(['/']);
+            pages.push({ path: '/', label: 'Home', isAuthGated: false });
+            for (const m of html.matchAll(/<a[^>]+href=["'](\/[^"'#?]*|https?:\/\/[^"'#?]*)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+              const href = m[1];
+              const rawLabel = m[2].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+              let relPath = href;
+              if (href.startsWith('http')) {
+                try {
+                  const u = new URL(href);
+                  if (u.hostname !== parsed.hostname) continue;
+                  relPath = u.pathname || '/';
+                } catch {
+                  continue;
+                }
+              }
+              if (/^\/?(?:gp|ap|s|b|hz|dp|ref|cdn-cgi|redirect|sso|oauth|favicon|static|assets)\b/i.test(relPath)) continue;
+              if (/^\.[a-z0-9]/i.test(rawLabel) || relPath.startsWith('/.')) continue;
+              const cleanLabel = (rawLabel || relPath.replace(/^\//, '').replace(/[-_]+/g, ' ')).trim();
+              if (
+                cleanLabel.length < 3 ||
+                cleanLabel.length > 36 ||
+                /[\\{}<>]/.test(cleanLabel) ||
+                /\//.test(cleanLabel) ||
+                /^\d+$/.test(cleanLabel)
+              ) {
                 continue;
               }
-            }
-            if (!seenRoutes.has(relPath) && pages.length < 12) {
-              seenRoutes.add(relPath);
-              pages.push({
-                path: relPath,
-                label: (label || relPath.replace(/^\//, '') || 'Page').slice(0, 40),
-                isAuthGated: /login|signin|account|admin|dashboard/i.test(relPath)
-              });
+              if (!seenRoutes.has(relPath) && pages.length < 12) {
+                seenRoutes.add(relPath);
+                pages.push({
+                  path: relPath,
+                  label: cleanLabel,
+                  isAuthGated: /login|signin|account|admin|dashboard/i.test(relPath)
+                });
+              }
             }
           }
 

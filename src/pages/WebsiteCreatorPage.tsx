@@ -266,6 +266,34 @@ export const WebsiteCreatorPage: React.FC<{
     };
   }, [workingProjectId, stage]);
 
+  const isUuid = (id?: string | null) =>
+    Boolean(id && /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(id));
+
+  const persistProjectToSupabase = async (
+    existingId: string | null | undefined,
+    nextConfig: BuildexProjectConfig,
+    sourceType: BuildexProjectConfig['sourceType'],
+    sourceInput: string,
+    status: 'analyzed' | 'configured'
+  ): Promise<string | null> => {
+    if (!isSupabaseConfigured || !user) return existingId || null;
+    if (isUuid(existingId)) {
+      await SupabaseProjectService.saveFullConfig(existingId!, nextConfig);
+      return existingId!;
+    }
+    const sbProj = await SupabaseProjectService.createProject({
+      userId: user.id,
+      name: nextConfig.specification.websiteName || 'Untitled Project',
+      description: nextConfig.specification.purpose || sourceInput,
+      category: nextConfig.specification.category,
+      source_type: sourceType,
+      source_input: sourceInput,
+      config: nextConfig,
+      status
+    });
+    return sbProj.id;
+  };
+
   const handleUnderstand = async (payload: DescribeSubmitPayload) => {
     const seq = ++reqSeqRef.current;
     setLoading(true);
@@ -290,22 +318,14 @@ export const WebsiteCreatorPage: React.FC<{
         files: payload.files
       } as any);
       if (seq !== reqSeqRef.current) return;
-      let targetId = res.project.id;
-      if (isSupabaseConfigured && user && !res.project.id.match(/^[0-9a-f]{8}-[0-9a-f]{4}-/i)) {
-        const sbProj = await SupabaseProjectService.createProject({
-          userId: user.id,
-          name: res.config.specification.websiteName || res.project.name,
-          description: res.config.specification.purpose || payload.description,
-          category: res.config.specification.category,
-          source_type: payload.sourceType,
-          source_input: payload.referenceUrl || payload.description,
-          config: res.config,
-          status: 'analyzed'
-        });
-        targetId = sbProj.id;
-      } else if (isSupabaseConfigured) {
-        await SupabaseProjectService.saveFullConfig(targetId, res.config);
-      }
+      const targetId =
+        (await persistProjectToSupabase(
+          res.project.id,
+          res.config,
+          payload.sourceType,
+          payload.referenceUrl || payload.description,
+          'analyzed'
+        )) || res.project.id;
       if (seq !== reqSeqRef.current) return;
       setWorkingProjectId(targetId);
       setConfig(res.config);
@@ -347,14 +367,23 @@ export const WebsiteCreatorPage: React.FC<{
         files: payload.files
       } as any);
       if (seq !== reqSeqRef.current) return;
-      setWorkingProjectId(res.project.id);
+      const targetId =
+        (await persistProjectToSupabase(
+          res.project.id,
+          res.config,
+          payload.sourceType,
+          payload.referenceUrl || payload.description,
+          'configured'
+        )) || res.project.id;
+      if (seq !== reqSeqRef.current) return;
+      setWorkingProjectId(targetId);
       setConfig(res.config);
       lastSavedJsonRef.current = JSON.stringify(res.config);
       setUndoStack([]);
       setRedoStack([]);
       setSaveStatus('saved');
       setStage('customize');
-      await refreshProjects(res.project.id);
+      await refreshProjects(targetId);
     } catch (err: any) {
       if (seq !== reqSeqRef.current) return;
       setError(err.message);
@@ -383,7 +412,6 @@ export const WebsiteCreatorPage: React.FC<{
       setWorkingProjectId(res.project.id);
       setAnalysisReport(reportWithMode);
       setStage('analyze-results');
-      await refreshProjects(res.project.id);
     } catch (err: any) {
       if (seq !== reqSeqRef.current) return;
       if (payload.sourceType === 'url' && payload.referenceUrl) {
@@ -408,56 +436,100 @@ export const WebsiteCreatorPage: React.FC<{
     const seq = ++reqSeqRef.current;
     setLoading(true);
     try {
-      if (workingProjectId) {
+      let nextConfig: BuildexProjectConfig;
+      let existingId: string | null = workingProjectId;
+      if (workingProjectId && !isUuid(workingProjectId)) {
         const res = await BuildexApi.recreateFromAnalysis(workingProjectId);
         if (seq !== reqSeqRef.current) return;
-        const enrichedConfig: BuildexProjectConfig = {
+        nextConfig = {
           ...res.config,
           referenceMode,
           referenceAnalysis: { ...analysisReport, referenceMode }
         };
-        setConfig(enrichedConfig);
-        lastSavedJsonRef.current = JSON.stringify(enrichedConfig);
-        setUndoStack([]);
-        setRedoStack([]);
-        setSaveStatus('saved');
-        setStage(nextStage);
-        return;
+      } else if (workingProjectId && isUuid(workingProjectId)) {
+        const specFromRef = {
+          websiteName:
+            referenceMode === 'inspiration'
+              ? `${analysisReport.websiteName.replace(/\s*Reference$/i, '')} Studio`
+              : analysisReport.websiteName.replace(/\s*Reference$/i, ''),
+          category: analysisReport.detectedCategory,
+          purpose: analysisReport.purpose || analysisReport.summary,
+          targetAudience: analysisReport.targetAudience || 'Web visitors',
+          userRoles: analysisReport.userRoles || ['Visitor', 'Member'],
+          mainFeatures: analysisReport.suggestedFeatures || analysisReport.components.slice(0, 6),
+          expectedPages: analysisReport.pages.map((p) => p.label),
+          designDirection: (analysisReport.designSummary || []).join(', ') || 'Matched reference structure',
+          uiComponents: analysisReport.components,
+          navigationStructure: analysisReport.detectedCategory === 'Social' ? 'Sidebar + search header' : 'Top search & navigation bar',
+          interactions: analysisReport.uxPatterns || [],
+          backendRequirements: 'Supabase REST / Auth',
+          databaseRequirements: 'Supabase PostgreSQL',
+          authenticationRequirements: 'Optional email/password login',
+          technicalPreferences: 'React + TypeScript + Tailwind CSS',
+          clarifications: []
+        };
+        const cust = normalizeCustomization(getRecommendedCustomization(specFromRef.category, specFromRef), specFromRef);
+        nextConfig = {
+          sourceType: analysisReport.sourceType || 'url',
+          rawDescription: lastAnalyzePayload?.description || specFromRef.purpose,
+          referenceUrl: analysisReport.target,
+          referenceMode,
+          referenceAnalysis: { ...analysisReport, referenceMode },
+          specification: specFromRef,
+          customization: cust
+        };
+      } else {
+        // Fallback when offline/client-only fallback report is confirmed
+        const specFromRef = {
+          websiteName:
+            referenceMode === 'inspiration'
+              ? `${analysisReport.websiteName.replace(/\s*Reference$/i, '')} Studio`
+              : analysisReport.websiteName.replace(/\s*Reference$/i, ''),
+          category: analysisReport.detectedCategory,
+          purpose: analysisReport.purpose || analysisReport.summary,
+          targetAudience: analysisReport.targetAudience || 'Web visitors',
+          userRoles: analysisReport.userRoles || ['Visitor', 'Member'],
+          mainFeatures: analysisReport.suggestedFeatures || analysisReport.components.slice(0, 6),
+          expectedPages: analysisReport.pages.map((p) => p.label),
+          designDirection: (analysisReport.designSummary || []).join(', ') || 'Matched reference structure',
+          uiComponents: analysisReport.components,
+          navigationStructure: analysisReport.detectedCategory === 'Social' ? 'Sidebar + search header' : 'Top search & navigation bar',
+          interactions: analysisReport.uxPatterns || [],
+          backendRequirements: 'Supabase REST / Auth',
+          databaseRequirements: 'Supabase PostgreSQL',
+          authenticationRequirements: 'Optional email/password login',
+          technicalPreferences: 'React + TypeScript + Tailwind CSS',
+          clarifications: []
+        };
+        const cust = normalizeCustomization(getRecommendedCustomization(specFromRef.category, specFromRef), specFromRef);
+        nextConfig = {
+          sourceType: 'url',
+          rawDescription: lastAnalyzePayload?.description || specFromRef.purpose,
+          referenceUrl: analysisReport.target,
+          referenceMode,
+          referenceAnalysis: { ...analysisReport, referenceMode },
+          specification: specFromRef,
+          customization: cust
+        };
       }
-      // Fallback when offline/client-only fallback report is confirmed
-      const specFromRef = {
-        websiteName:
-          referenceMode === 'inspiration'
-            ? `${analysisReport.websiteName.replace(/\s*Reference$/i, '')} Studio`
-            : analysisReport.websiteName.replace(/\s*Reference$/i, ''),
-        category: analysisReport.detectedCategory,
-        purpose: analysisReport.purpose || analysisReport.summary,
-        targetAudience: analysisReport.targetAudience || 'Web visitors',
-        userRoles: analysisReport.userRoles || ['Visitor', 'Member'],
-        mainFeatures: analysisReport.suggestedFeatures || analysisReport.components.slice(0, 6),
-        expectedPages: analysisReport.pages.map((p) => p.label),
-        designDirection: (analysisReport.designSummary || []).join(', ') || 'Matched reference structure',
-        uiComponents: analysisReport.components,
-        navigationStructure: analysisReport.detectedCategory === 'Social' ? 'Sidebar + search header' : 'Top search & navigation bar',
-        interactions: analysisReport.uxPatterns || [],
-        backendRequirements: 'Supabase REST / Auth',
-        databaseRequirements: 'Supabase PostgreSQL',
-        authenticationRequirements: 'Optional email/password login',
-        technicalPreferences: 'React + TypeScript + Tailwind CSS',
-        clarifications: []
-      };
-      const cust = normalizeCustomization(getRecommendedCustomization(specFromRef.category, specFromRef), specFromRef);
-      const localCfg: BuildexProjectConfig = {
-        sourceType: 'url',
-        rawDescription: lastAnalyzePayload?.description || specFromRef.purpose,
-        referenceUrl: analysisReport.target,
-        referenceMode,
-        referenceAnalysis: { ...analysisReport, referenceMode },
-        specification: specFromRef,
-        customization: cust
-      };
-      setConfig(localCfg);
+
+      const targetId =
+        (await persistProjectToSupabase(
+          existingId,
+          nextConfig,
+          nextConfig.sourceType,
+          analysisReport.target || nextConfig.rawDescription,
+          nextStage === 'customize' ? 'configured' : 'analyzed'
+        )) || existingId;
+      if (seq !== reqSeqRef.current) return;
+      if (targetId) setWorkingProjectId(targetId);
+      setConfig(nextConfig);
+      lastSavedJsonRef.current = JSON.stringify(nextConfig);
+      setUndoStack([]);
+      setRedoStack([]);
+      setSaveStatus('saved');
       setStage(nextStage);
+      if (targetId) await refreshProjects(targetId);
     } catch (err: any) {
       notify(err.message, 'error');
     } finally {
