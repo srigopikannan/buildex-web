@@ -257,7 +257,7 @@ export class GeneratorService {
 
       // Stage 3: Architecture
       markStage(2, 'running', 'Structuring frontend components, pages, REST APIs, and relational schema...', 60);
-      const filesToWrite = this.synthesizeProjectFiles(spec, customization, arch, tokensCss, googleFontsUrl);
+      const filesToWrite = this.synthesizeProjectFiles(spec, customization, arch, tokensCss, googleFontsUrl, config.pagePlan);
       markStage(2, 'completed', `Planned ${filesToWrite.length} source files across ${arch.frontendFramework} + ${arch.backendRuntime}.`, 68);
 
       // Stage 4: Write real project files
@@ -406,7 +406,8 @@ export class GeneratorService {
     c: BuildexCustomization,
     arch: ReturnType<DesignIntelligenceService['planArchitecture']>,
     tokensCss: string,
-    googleFontsUrl: string
+    googleFontsUrl: string,
+    pagePlan?: BuildexProjectConfig['pagePlan']
   ): Array<{ path: string; content: string; language: string }> {
     const files: Array<{ path: string; content: string; language: string }> = [];
     const ext = c.techStack.language === 'TypeScript' ? 'tsx' : 'jsx';
@@ -598,7 +599,7 @@ export class GeneratorService {
     });
 
     // 4. Data & Localization Module (Single Source of Truth shared cleanly with PreviewFramePage)
-    const runtimeData = buildSiteRuntimeData(spec, c);
+    const runtimeData = buildSiteRuntimeData(spec, c, pagePlan);
     files.push({
       path: `src/data/siteConfig.${tsExt}`,
       language: isTS ? 'typescript' : 'javascript',
@@ -1010,7 +1011,10 @@ export class AppComponent {
       files.push({
         path: `src/components/LmsWorkspace.${ext}`,
         language: isTS ? 'typescript' : 'javascript',
-        content: this.loadSiteKitSource('SiteLmsWorkspace.tsx', isTS)
+        content:
+          spec.category === 'Education'
+            ? this.loadSiteKitSource('SiteLmsWorkspace.tsx', isTS)
+            : `// LMS workspace intentionally omitted for non-Education category "${spec.category}".\nexport function SiteLmsWorkspace(_props${isTS ? ': any' : ''}) { return null; }\n`
       });
       files.push({
         path: `src/components/SiteSections.${ext}`,

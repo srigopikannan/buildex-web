@@ -14,6 +14,13 @@ export interface SiteRouteItem {
   isCustom?: boolean;
   description?: string;
   sections?: string[];
+  plannedSections?: Array<{
+    id: string;
+    name: string;
+    type: string;
+    description?: string;
+    components: string[];
+  }>;
   features?: string[];
   roleScope?: string[];
 }

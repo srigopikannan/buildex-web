@@ -218,7 +218,8 @@ export class RequirementService {
     const catSource = (structured.categoryText || '').toLowerCase();
     if (catSource) {
       if (/(education|lms|learning|school|college|academy|university)/.test(catSource)) return 'Education';
-      if (/(e-?commerce|shop|store|retail)/.test(catSource)) return 'Ecommerce';
+      if (/(restaurant|cafe|dining|bakery|bistro|food ordering)/.test(catSource)) return 'Restaurant';
+      if (/(e-?commerce|shop|store|retail|marketplace)/.test(catSource)) return 'Ecommerce';
       if (/(portfolio|creative|showcase)/.test(catSource)) return 'Portfolio';
       if (/(blog|journal|magazine|news)/.test(catSource)) return 'Blog';
       if (/(social|community|forum)/.test(catSource)) return 'Social';
@@ -254,7 +255,11 @@ export class RequirementService {
       },
       {
         cat: 'Business',
-        score: countMatches(/\b(agency|clinic|dental|consulting|law firm|restaurant|real estate|corporate|company|firm|appointment|services)\b/) * 2
+        score: countMatches(/\b(agency|clinic|dental|consulting|law firm|corporate|company|firm|appointment|services)\b/) * 2
+      },
+      {
+        cat: 'Restaurant',
+        score: countMatches(/\b(restaurant|menu|dishes?|reservation|book a table|cafe|bistro|bakery|dine in|takeout|food order|cuisine)\b/) * 3
       },
       {
         cat: 'SaaS',
@@ -306,28 +311,29 @@ export class RequirementService {
     }
 
     const lower = text.toLowerCase();
-    const signalMap: Array<[RegExp, string]> = [
+    const commonSignalMap: Array<[RegExp, string]> = [
       [/\b(search|find|lookup)\b/, 'Search & Filtering'],
       [/\b(cart|bag|checkout|buy|order)\b/, 'Shopping Cart & Checkout'],
       [/\b(login|signup|register|auth|account|profile|role)\b/, 'Role-Based Authentication & Profiles'],
       [/\b(dashboard|chart|metric|analytics|report)\b/, 'Interactive Dashboards & Analytics'],
-      [/\b(course|curriculum|syllabus|enrolled courses)\b/, 'Course Management & Enrollment'],
-      [/\b(assignment|submission|homework|evaluate)\b/, 'Assignments & Submission Evaluation'],
-      [/\b(assessment|quiz|exam|question bank|test)\b/, 'Online Assessments & Question Bank'],
-      [/\b(attendance)\b/, 'Attendance Tracking & Management'],
-      [/\b(gradebook|grades|gpa)\b/, 'Gradebook & Academic Grading'],
-      [/\b(learning progress|progress|personalized learning|leaderboard)\b/, 'Learning Progress & Analytics'],
-      [/\b(learning material|video lesson|upload)\b/, 'Learning Materials & Video Lessons'],
-      [/\b(chatroom|chat|message|discussion)\b/, 'Interactive Chatroom & Discussions'],
-      [/\b(notification|alert)\b/, 'Notifications Center'],
-      [/\b(student management|teacher management|department management)\b/, 'Student, Teacher & Department Management'],
-      [/\b(book|appointment|schedule|calendar|reserve)\b/, 'Appointment / Booking Workflow'],
+      [/\b(book|appointment|schedule|calendar|reserve|reservation)\b/, 'Appointment / Booking Workflow'],
       [/\b(contact|inquiry|support)\b/, 'Validated Contact & Inquiry Forms'],
       [/\b(blog|article|post|comment|newsletter)\b/, 'Editorial Blog & Comments'],
       [/\b(pricing|plan|tier|subscription)\b/, 'Pricing Plans & Subscriptions'],
       [/\b(gallery|case study|portfolio|showcase)\b/, 'Project Showcase & Gallery'],
       [/\b(faq|question|help)\b/, 'FAQ Accordion']
     ];
+    const eduOnlySignalMap: Array<[RegExp, string]> = [
+      [/\b(course|curriculum|syllabus|enrolled courses)\b/, 'Course Management & Enrollment'],
+      [/\b(assignment|submission|homework|evaluate)\b/, 'Assignments & Submission Evaluation'],
+      [/\b(assessment|quiz|exam|question bank|test)\b/, 'Online Assessments & Question Bank'],
+      [/\b(attendance)\b/, 'Attendance Tracking & Management'],
+      [/\b(gradebook|grades|gpa)\b/, 'Gradebook & Academic Grading'],
+      [/\b(learning progress|personalized learning|leaderboard)\b/, 'Learning Progress & Analytics'],
+      [/\b(learning material|video lesson)\b/, 'Learning Materials & Video Lessons'],
+      [/\b(student management|teacher management|department management)\b/, 'Student, Teacher & Department Management']
+    ];
+    const signalMap = category === 'Education' ? [...commonSignalMap, ...eduOnlySignalMap] : commonSignalMap;
 
     for (const [rx, label] of signalMap) {
       if (rx.test(lower)) out.add(label);
@@ -335,10 +341,11 @@ export class RequirementService {
 
     if (out.size === 0) {
       const defaults: Record<WebsiteCategory, string[]> = {
-        Ecommerce: ['Product Catalog with Search & Filters', 'Product Details View', 'Shopping Cart & Order Summary'],
-        Portfolio: ['Selected Work Showcase', 'Case Study Details', 'Direct Inquiry Form'],
-        SaaS: ['Workspace Overview Dashboard', 'User Accounts & Settings', 'Analytics & Reporting'],
+        Ecommerce: ['Product Catalog with Search & Filters', 'Product Details View', 'Shopping Cart & Checkout', 'Order Tracking & Account'],
+        Portfolio: ['Selected Work Showcase', 'Case Study Details', 'Skills & Experience', 'Direct Inquiry Form'],
+        SaaS: ['Product Features & Pricing', 'Workspace Overview Dashboard', 'Subscription & Billing', 'Account Settings'],
         Education: ['Course Management & Catalog', 'Assignments & Assessments', 'Attendance & Gradebook', 'Learning Progress'],
+        Restaurant: ['Categorized Food Menu', 'Table Reservations', 'Cart & Online Ordering', 'Order Tracking'],
         Business: ['Services Overview', 'Team & Credentials', 'Consultation & Contact Form'],
         Blog: ['Article Archive with Category Filters', 'Focused Article Reader View', 'Newsletter Subscription'],
         Social: ['Member Directory', 'Discussions & Messaging', 'Activity Feed'],
@@ -355,7 +362,27 @@ export class RequirementService {
     const out = new Set<string>(structured.pages);
 
     const lower = text.toLowerCase();
-    const pageKeywords: Array<[RegExp, string]> = [
+    const commonPageKeywords: Array<[RegExp, string]> = [
+      [/\buser profile\b|\bprofile\b/, 'User Profile'],
+      [/\bsettings\b/, 'Settings'],
+      [/\blogin\b/, 'Login'],
+      [/\bsign ?up\b/, 'Signup']
+    ];
+    const ecomPageKeywords: Array<[RegExp, string]> = [
+      [/\b(all products|product catalog|catalog)\b/, 'All Products'],
+      [/\bproduct details?\b/, 'Product Details'],
+      [/\b(shopping cart|cart)\b/, 'Shopping Cart'],
+      [/\bcheckout\b/, 'Checkout'],
+      [/\b(my orders|order history|orders)\b/, 'My Orders'],
+      [/\bwishlist\b/, 'Wishlist'],
+      [/\b(customer account|account)\b/, 'Customer Account']
+    ];
+    const restaurantPageKeywords: Array<[RegExp, string]> = [
+      [/\bmenu\b/, 'Menu'],
+      [/\b(reservation|reservations|book a table)\b/, 'Reservations'],
+      [/\border tracking\b/, 'Order Tracking']
+    ];
+    const eduPageKeywords: Array<[RegExp, string]> = [
       [/\bstudent dashboard\b/, 'Student Dashboard'],
       [/\bteacher dashboard\b/, 'Teacher Dashboard'],
       [/\b(management dashboard|admin dashboard|administrator dashboard)\b/, 'Management Dashboard'],
@@ -378,12 +405,16 @@ export class RequirementService {
       [/\bcurriculum management\b/, 'Curriculum Management'],
       [/\bsubmission evaluation\b|\bevaluate submissions\b/, 'Submission Evaluation'],
       [/\bstudent performance\b/, 'Student Performance'],
-      [/\b(academic reports?|grade reports?|reports?)\b/, 'Academic Reports'],
-      [/\buser profile\b|\bprofile\b/, 'User Profile'],
-      [/\bsettings\b/, 'Settings'],
-      [/\blogin\b/, 'Login'],
-      [/\bsign ?up\b/, 'Signup']
+      [/\b(academic reports?|grade reports?|reports?)\b/, 'Academic Reports']
     ];
+    const pageKeywords =
+      category === 'Education'
+        ? [...eduPageKeywords, ...commonPageKeywords]
+        : category === 'Ecommerce'
+        ? [...ecomPageKeywords, ...commonPageKeywords]
+        : category === 'Restaurant'
+        ? [...restaurantPageKeywords, ...commonPageKeywords]
+        : commonPageKeywords;
 
     for (const [rx, label] of pageKeywords) {
       if (rx.test(lower)) out.add(label);
@@ -392,9 +423,9 @@ export class RequirementService {
     if (out.size > 0) return Array.from(out);
 
     const expectedPagesMap: Record<WebsiteCategory, string[]> = {
-      Ecommerce: ['Home', 'Shop', 'Product Details', 'Shopping Cart', 'Contact Us'],
-      Portfolio: ['Home', 'Portfolio', 'About Us', 'Contact Us'],
-      SaaS: ['Home', 'SaaS Dashboard', 'Pricing', 'Login', 'Signup'],
+      Ecommerce: ['Home', 'All Products', 'Product Details', 'Shopping Cart', 'Checkout', 'My Orders', 'Customer Account', 'Wishlist', 'Contact Us'],
+      Portfolio: ['Home', 'Projects', 'Skills & Experience', 'About', 'Contact'],
+      SaaS: ['Home', 'Pricing', 'Dashboard', 'Subscription & Billing', 'Account Settings', 'Login'],
       Education: [
         'Student Dashboard',
         'My Courses',
@@ -408,6 +439,7 @@ export class RequirementService {
         'Management Dashboard',
         'Login'
       ],
+      Restaurant: ['Home', 'Menu', 'Reservations', 'Cart & Food Order', 'Order Tracking', 'Contact & Location'],
       Business: ['Home', 'About Us', 'Services', 'Contact Us'],
       Blog: ['Home', 'Blog', 'Blog Details', 'About Us', 'Contact Us'],
       Social: ['Community Home', 'Groups', 'Discussions', 'Messaging', 'Member Directory'],

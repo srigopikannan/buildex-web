@@ -12,10 +12,17 @@ import {
   buildReferenceConsistencyError,
   createClientFallbackReferenceAnalysis
 } from '../../shared/reference-classifier';
+import {
+  buildPagePlanFromExistingPages,
+  generateCategoryPagePlan,
+  syncPagePlanToCustomization,
+  validatePagePlanConsistency
+} from '../../shared/page-planner';
 import { PageTransition } from '../components/ui/MotionPrimitives';
 import { StepDescribe, DescribeSubmitPayload } from '../components/creator/StepDescribe';
 import { AnalyzeResultsPanel } from '../components/creator/AnalyzeResultsPanel';
 import { StepUnderstand } from '../components/creator/StepUnderstand';
+import { StepPagePlan } from '../components/creator/StepPagePlan';
 import { StepCustomize, type CategoryTabId } from '../components/creator/StepCustomize';
 import { StepReview } from '../components/creator/StepReview';
 import { StepGenerate } from '../components/creator/StepGenerate';
@@ -31,11 +38,12 @@ import type {
   WebsiteAnalysisReport
 } from '../types/buildex';
 
-type CreatorStage = 'describe' | 'analyze-results' | 'understand' | 'customize' | 'review' | 'generate' | 'results';
+type CreatorStage = 'describe' | 'analyze-results' | 'understand' | 'page-plan' | 'customize' | 'review' | 'generate' | 'results';
 
 const WORKFLOW_STEPS: Array<{ id: CreatorStage; label: string }> = [
   { id: 'describe', label: 'Describe' },
   { id: 'understand', label: 'Understand' },
+  { id: 'page-plan', label: 'Page Plan' },
   { id: 'customize', label: 'Customize' },
   { id: 'review', label: 'Review' },
   { id: 'generate', label: 'Generate' },
@@ -127,16 +135,22 @@ export const WebsiteCreatorPage: React.FC<{
     try {
       const parsed = JSON.parse(match.config_json || '{}');
       if (parsed?.specification && parsed?.customization) {
+        const normCust = normalizeCustomization(parsed.customization, parsed.specification);
+        const restoredPlan =
+          parsed.pagePlan && Array.isArray(parsed.pagePlan.pages) && parsed.pagePlan.pages.length > 0
+            ? parsed.pagePlan
+            : buildPagePlanFromExistingPages(parsed.specification, normCust.pages, true);
         const normalized: BuildexProjectConfig = {
           ...parsed,
-          customization: normalizeCustomization(parsed.customization, parsed.specification)
+          pagePlan: restoredPlan,
+          customization: normCust
         };
         setConfig(normalized);
         lastSavedJsonRef.current = JSON.stringify(normalized);
         setUndoStack([]);
         setRedoStack([]);
         setSaveStatus('saved');
-        setStage('customize');
+        setStage(restoredPlan.approved ? 'customize' : 'page-plan');
       } else {
         setConfig(null);
         setStage('describe');
@@ -382,7 +396,7 @@ export const WebsiteCreatorPage: React.FC<{
       setUndoStack([]);
       setRedoStack([]);
       setSaveStatus('saved');
-      setStage('customize');
+      setStage('page-plan');
       await refreshProjects(targetId);
     } catch (err: any) {
       if (seq !== reqSeqRef.current) return;
@@ -513,13 +527,20 @@ export const WebsiteCreatorPage: React.FC<{
         };
       }
 
+      if (!nextConfig.pagePlan) {
+        nextConfig = {
+          ...nextConfig,
+          pagePlan: generateCategoryPagePlan(nextConfig.specification, nextConfig.referenceAnalysis)
+        };
+      }
+
       const targetId =
         (await persistProjectToSupabase(
           existingId,
           nextConfig,
           nextConfig.sourceType,
           analysisReport.target || nextConfig.rawDescription,
-          nextStage === 'customize' ? 'configured' : 'analyzed'
+          'analyzed'
         )) || existingId;
       if (seq !== reqSeqRef.current) return;
       if (targetId) setWorkingProjectId(targetId);
@@ -528,7 +549,8 @@ export const WebsiteCreatorPage: React.FC<{
       setUndoStack([]);
       setRedoStack([]);
       setSaveStatus('saved');
-      setStage(nextStage);
+      // Mandatory AI Page Plan Approval gate — never jump directly to Customize/Generate without approval
+      setStage(nextStage === 'customize' && !nextConfig.pagePlan?.approved ? 'page-plan' : nextStage);
       if (targetId) await refreshProjects(targetId);
     } catch (err: any) {
       notify(err.message, 'error');
@@ -603,6 +625,23 @@ export const WebsiteCreatorPage: React.FC<{
       notify(consistencyErr, 'error');
       return;
     }
+    if (!config.pagePlan || !config.pagePlan.approved) {
+      const msg = 'Please review and explicitly approve the AI Page Plan before generating the final website design.';
+      setGenStatus('failed');
+      setGenError(msg);
+      notify(msg, 'error');
+      setStage('page-plan');
+      return;
+    }
+    const planCheck = validatePagePlanConsistency(config.pagePlan, config.specification);
+    if (!planCheck.valid) {
+      const msg = planCheck.issues.join(' ');
+      setGenStatus('failed');
+      setGenError(msg);
+      notify(msg, 'error');
+      setStage('page-plan');
+      return;
+    }
     setStage('generate');
     setGenStatus('running');
     setGenProgress(10);
@@ -660,8 +699,17 @@ export const WebsiteCreatorPage: React.FC<{
             <React.Fragment key={step.id}>
               <button
                 type="button"
-                disabled={idx > stepIndex && !config}
+                disabled={
+                  (idx > stepIndex && !config) ||
+                  (idx >= WORKFLOW_STEPS.findIndex(w => w.id === 'customize') && Boolean(config && !config.pagePlan?.approved))
+                }
                 onClick={() => {
+                  const customizeIdx = WORKFLOW_STEPS.findIndex(w => w.id === 'customize');
+                  if (idx >= customizeIdx && config && !config.pagePlan?.approved) {
+                    notify('Approve the AI Page Plan before proceeding to design customization.', 'error');
+                    setStage('page-plan');
+                    return;
+                  }
                   if (idx <= stepIndex || config) setStage(step.id);
                 }}
                 className={`inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full text-xs font-semibold border transition ${
@@ -716,7 +764,13 @@ export const WebsiteCreatorPage: React.FC<{
           providerUsed={providerUsed}
           onChange={(nextSpec) => {
             if (nextSpec.category !== config.specification.category) {
-              setConfig({ ...config, specification: nextSpec, customization: getRecommendedCustomization(nextSpec.category, nextSpec) });
+              const freshPlan = generateCategoryPagePlan(nextSpec, config.referenceAnalysis);
+              setConfig({
+                ...config,
+                specification: nextSpec,
+                pagePlan: freshPlan,
+                customization: getRecommendedCustomization(nextSpec.category, nextSpec)
+              });
             } else {
               const mapped = mapExpectedPagesToItems(nextSpec);
               const existingMap = new Map(config.customization.pages.map(p => [p.slug, p]));
@@ -731,7 +785,55 @@ export const WebsiteCreatorPage: React.FC<{
             }
           }}
           onBack={() => setStage('describe')}
-          onNext={() => setStage('customize')}
+          onNext={() => {
+            const ensuredPlan =
+              config.pagePlan && config.pagePlan.category === config.specification.category && config.pagePlan.pages.length > 0
+                ? config.pagePlan
+                : generateCategoryPagePlan(config.specification, config.referenceAnalysis);
+            setConfig({ ...config, pagePlan: ensuredPlan });
+            setStage('page-plan');
+          }}
+        />
+      )}
+
+      {stage === 'page-plan' && config && (
+        <StepPagePlan
+          spec={config.specification}
+          pagePlan={
+            config.pagePlan && config.pagePlan.category === config.specification.category
+              ? config.pagePlan
+              : generateCategoryPagePlan(config.specification, config.referenceAnalysis)
+          }
+          referenceAnalysis={config.referenceAnalysis}
+          onChange={(nextPlan) => {
+            setConfig({ ...config, pagePlan: nextPlan });
+          }}
+          onApprove={async (approvedPlan) => {
+            const syncedCust = syncPagePlanToCustomization(approvedPlan, config.customization);
+            const nextConfig: BuildexProjectConfig = {
+              ...config,
+              pagePlan: approvedPlan,
+              customization: syncedCust
+            };
+            setConfig(nextConfig);
+            if (workingProjectId) {
+              try {
+                if (isSupabaseConfigured && user && isUuid(workingProjectId)) {
+                  await SupabaseProjectService.saveFullConfig(workingProjectId, nextConfig);
+                } else if (!isSupabaseConfigured) {
+                  await BuildexApi.saveCreatorConfig(workingProjectId, nextConfig);
+                }
+                lastSavedJsonRef.current = JSON.stringify(nextConfig);
+                syncProjectConfig(workingProjectId, nextConfig);
+                setSaveStatus('saved');
+              } catch (err: any) {
+                notify(err.message || 'Could not save approved page plan', 'error');
+              }
+            }
+            notify(`Approved ${approvedPlan.pages.length} pages for "${config.specification.websiteName}"!`, 'success');
+            setStage('customize');
+          }}
+          onBack={() => setStage('understand')}
         />
       )}
 
@@ -739,6 +841,7 @@ export const WebsiteCreatorPage: React.FC<{
         <StepCustomize
           spec={config.specification}
           customization={config.customization}
+          pagePlan={config.pagePlan}
           initialTab={customizeInitialTab}
           canUndo={undoStack.length > 0}
           canRedo={redoStack.length > 0}
@@ -747,7 +850,7 @@ export const WebsiteCreatorPage: React.FC<{
           onUndo={handleUndo}
           onRedo={handleRedo}
           onManualSave={handleManualSave}
-          onBack={() => setStage('understand')}
+          onBack={() => setStage('page-plan')}
           onNext={handleGoToReview}
         />
       )}

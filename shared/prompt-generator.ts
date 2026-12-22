@@ -145,6 +145,18 @@ export function generateBuildexAiPrompt(
     `- **Website Name:** ${spec.websiteName}`,
     `- **Category:** ${spec.category}`,
     `- **Purpose:** ${spec.purpose}`,
+    ...(config.pagePlan && config.pagePlan.pages.length > 0
+      ? [
+          '',
+          `## Approved Page Plan & Architecture (${config.pagePlan.pages.length} Pages · ${config.pagePlan.approved ? 'APPROVED' : 'DRAFT'})`,
+          ...config.pagePlan.pages.map((pp, idx) => {
+            const secSummary = pp.sections
+              .map((s) => `${s.name} [${s.components.join(', ')}]`)
+              .join(' | ');
+            return `${idx + 1}. **${pp.name}** (\`${pp.slug}\`): ${pp.purpose} — Sections: ${secSummary}`;
+          })
+        ]
+      : []),
     ...(config.rawDescription?.trim() && config.rawDescription.trim() !== spec.purpose.trim()
       ? [`- **Original User Brief:** ${config.rawDescription.trim()}`]
       : []),

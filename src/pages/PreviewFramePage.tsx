@@ -7,7 +7,7 @@ import {
   getRecommendedCustomization,
   normalizeCustomization
 } from '../styles/tokens';
-import type { BuildexCustomization, ProjectSpecification } from '../types/buildex';
+import type { BuildexCustomization, ProjectSpecification, WebsitePagePlan } from '../types/buildex';
 
 const DEFAULT_SPEC: ProjectSpecification = {
   websiteName: 'BUILDEX Preview Studio',
@@ -33,6 +33,7 @@ export const PreviewFramePage: React.FC = () => {
   const [customization, setCustomization] = useState<BuildexCustomization>(() =>
     getRecommendedCustomization('Custom')
   );
+  const [pagePlan, setPagePlan] = useState<WebsitePagePlan | undefined>(undefined);
   const [replayKey, setReplayKey] = useState(0);
   const [resetSeed, setResetSeed] = useState(0);
   const [selectedSectionId, setSelectedSectionId] = useState<string | null>(null);
@@ -52,6 +53,7 @@ export const PreviewFramePage: React.FC = () => {
         const {
           spec: nextSpec,
           customization: nextCust,
+          pagePlan: nextPlan,
           replayTick,
           selectedSectionId: nextSel,
           inspectMode: nextInspect,
@@ -59,6 +61,9 @@ export const PreviewFramePage: React.FC = () => {
         } = data.payload;
         if (nextSpec) {
           setSpec(nextSpec);
+        }
+        if (nextPlan !== undefined) {
+          setPagePlan(nextPlan);
         }
         if (typeof nextSel !== 'undefined') setSelectedSectionId(nextSel);
         if (typeof nextInspect === 'boolean') setInspectMode(nextInspect);
@@ -107,8 +112,8 @@ export const PreviewFramePage: React.FC = () => {
 
   const designCss = useMemo(() => buildDesignSystemCss(customization), [customization]);
   const runtime = useMemo(
-    () => buildSiteRuntimeData(spec, customization),
-    [spec, customization]
+    () => buildSiteRuntimeData(spec, customization, pagePlan),
+    [spec, customization, pagePlan]
   );
 
   return (

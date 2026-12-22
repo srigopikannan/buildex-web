@@ -212,6 +212,16 @@ async function runBuildexTests() {
     });
     assert.strictEqual(sRes.status, 200);
 
+    // Verify mandatory AI Page Plan Approval gate blocks unapproved generation
+    const blockedRes = await fetch(`${API_BASE}/creator/generate/${ecomProjectId}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userAToken}` },
+      body: JSON.stringify({ config: uData.config })
+    });
+    assert.strictEqual(blockedRes.status, 400);
+
+    // Approve page plan explicitly before generating
+    uData.config.pagePlan = { ...uData.config.pagePlan, approved: true, approvedAt: new Date().toISOString() };
     const gRes = await fetch(`${API_BASE}/creator/generate/${ecomProjectId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userAToken}` },
@@ -248,6 +258,7 @@ async function runBuildexTests() {
     uData.config.customization.techStack.backend = 'Python';
     uData.config.customization.techStack.database = 'PostgreSQL';
 
+    if (uData.config.pagePlan) uData.config.pagePlan = { ...uData.config.pagePlan, approved: true, approvedAt: new Date().toISOString() };
     const gRes = await fetch(`${API_BASE}/creator/generate/${saasProjectId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userAToken}` },
@@ -501,6 +512,7 @@ PAGES:
     assert.ok(pageSlugs.includes('/gradebook'));
     assert.ok(!pageSlugs.includes('/pricing'), 'Education LMS must NOT include unsolicited /pricing');
 
+    if (uData.config.pagePlan) uData.config.pagePlan = { ...uData.config.pagePlan, approved: true, approvedAt: new Date().toISOString() };
     const gRes = await fetch(`${API_BASE}/creator/generate/${sproutId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userAToken}` },
@@ -545,6 +557,7 @@ PAGES:
     nextData.config.customization.techStack.backend = 'Node.js';
     nextData.config.customization.techStack.database = 'SQLite';
 
+    if (nextData.config.pagePlan) nextData.config.pagePlan = { ...nextData.config.pagePlan, approved: true, approvedAt: new Date().toISOString() };
     const nextGenRes = await fetch(`${API_BASE}/creator/generate/${nextId}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userAToken}` },
@@ -581,6 +594,7 @@ PAGES:
     ngData.config.customization.techStack.database = 'None';
     ngData.config.customization.techStack.auth = 'None';
 
+    if (ngData.config.pagePlan) ngData.config.pagePlan = { ...ngData.config.pagePlan, approved: true, approvedAt: new Date().toISOString() };
     const ngGenRes = await fetch(`${API_BASE}/creator/generate/${ngData.project.id}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${userAToken}` },

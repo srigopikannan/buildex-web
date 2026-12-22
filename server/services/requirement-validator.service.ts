@@ -1,9 +1,11 @@
 import { buildReferenceConsistencyError } from '../../shared/reference-classifier.js';
+import { validatePagePlanConsistency } from '../../shared/page-planner.js';
 import type {
   BuildexCustomization,
   ProjectSpecification,
   RequirementCoverageReport,
-  WebsiteAnalysisReport
+  WebsiteAnalysisReport,
+  WebsitePagePlan
 } from '../../src/types/buildex.js';
 
 const FORBIDDEN_GENERIC_SAAS_PATTERNS = [
@@ -12,6 +14,16 @@ const FORBIDDEN_GENERIC_SAAS_PATTERNS = [
   /Live Team Telemetry/i,
   /Role-Based Access Vault/i,
   /Composable API Gateway/i
+];
+
+const FORBIDDEN_EDUCATION_PATTERNS = [
+  /Enrolled Courses/i,
+  /Pending Assignments/i,
+  /Overall Progress/i,
+  /Data Structures & Algorithms/i,
+  /Database Management Systems/i,
+  /Course Progress/i,
+  /\bCS301\b/
 ];
 
 export class RequirementValidatorService {
@@ -29,7 +41,8 @@ export class RequirementValidatorService {
   public validateBeforeGeneration(
     spec: ProjectSpecification,
     customization: BuildexCustomization,
-    referenceAnalysis?: WebsiteAnalysisReport
+    referenceAnalysis?: WebsiteAnalysisReport,
+    pagePlan?: WebsitePagePlan
   ): RequirementCoverageReport {
     const enabledPages = customization.pages.filter(p => p.enabled);
     const enabledPageKeys = enabledPages.map(p => `${p.name} ${p.slug}`.toLowerCase());
@@ -69,6 +82,15 @@ export class RequirementValidatorService {
     const refMismatch = buildReferenceConsistencyError(referenceAnalysis, spec);
     if (refMismatch) {
       unrelatedLeakage.push(refMismatch);
+    }
+    if (pagePlan) {
+      if (!pagePlan.approved) {
+        unrelatedLeakage.push('AI Page Plan must be explicitly approved before generating the final website design.');
+      }
+      const planCheck = validatePagePlanConsistency(pagePlan, spec);
+      if (!planCheck.valid) {
+        unrelatedLeakage.push(...planCheck.issues);
+      }
     }
     const rawRequestedStr = `${spec.websiteName} ${spec.purpose} ${(spec.expectedPages || []).join(' ')} ${(spec.mainFeatures || []).join(' ')}`.toLowerCase();
     if (
@@ -132,6 +154,13 @@ export class RequirementValidatorService {
       for (const rx of FORBIDDEN_GENERIC_SAAS_PATTERNS) {
         if (rx.test(frontendCode)) {
           unrelatedLeakage.push(`Found unrelated generic SaaS copy matching ${rx.source}`);
+        }
+      }
+    }
+    if (spec.category !== 'Education') {
+      for (const rx of FORBIDDEN_EDUCATION_PATTERNS) {
+        if (rx.test(frontendCode)) {
+          unrelatedLeakage.push(`Found unrelated Education/LMS copy matching ${rx.source} inside "${spec.category}" project`);
         }
       }
     }

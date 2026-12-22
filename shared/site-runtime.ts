@@ -3,7 +3,8 @@ import { buildUniversalRouteRegistry } from './route-registry.js';
 import type {
   BuildexCustomization,
   ProjectSpecification,
-  WebsiteCategory
+  WebsiteCategory,
+  WebsitePagePlan
 } from '../src/types/buildex.js';
 import type {
   SiteCatalogItem,
@@ -74,12 +75,26 @@ export function getDomainCatalogItems(category: WebsiteCategory, spec: ProjectSp
 
   if (category === 'Ecommerce') {
     return {
-      heroBadge: 'Curated Storefront',
+      heroBadge: 'Multi-Category Marketplace',
       items: [
-        { id: '1', title: `${brand} Essential Edition`, subtitle: 'Flagship release with artisan finish [Sample Demo]', category: 'Featured', price: 129, metric: '4.9 ★' },
-        { id: '2', title: 'Minimal Everyday Kit', subtitle: 'Crafted for durability and clean utility [Sample Demo]', category: 'Bundles', price: 89, metric: '4.8 ★' },
-        { id: '3', title: 'Studio Signature Pack', subtitle: 'Precision engineered materials [Sample Demo]', category: 'New Arrivals', price: 159, metric: '5.0 ★' },
-        { id: '4', title: 'Travel Compact Series', subtitle: 'Lightweight modular accessory set [Sample Demo]', category: 'Accessories', price: 64, metric: '4.7 ★' }
+        { id: '1', title: `${brand} Wireless Studio Headphones`, subtitle: 'Active noise cancellation · 40hr battery · Free delivery [Sample Demo]', category: 'Electronics', price: 149, metric: '4.9 ★' },
+        { id: '2', title: 'Minimal Everyday Backpack', subtitle: 'Water-resistant commuter carry · 16" laptop sleeve [Sample Demo]', category: 'Fashion & Bags', price: 89, metric: '4.8 ★' },
+        { id: '3', title: 'Smart Ceramic Pour-Over Kettle', subtitle: 'Variable temperature control · Matte finish [Sample Demo]', category: 'Home & Kitchen', price: 119, metric: '4.7 ★' },
+        { id: '4', title: 'Botanical Daily Skincare Set', subtitle: 'Gentle cleanser, vitamin serum & SPF moisturizer [Sample Demo]', category: 'Beauty & Care', price: 64, metric: '4.8 ★' },
+        { id: '5', title: 'Mechanical Compact Keyboard', subtitle: 'Hot-swappable switches · USB-C & Bluetooth [Sample Demo]', category: 'Electronics', price: 129, metric: '4.9 ★' },
+        { id: '6', title: 'Travel Organizer Companion Kit', subtitle: 'Modular zip pouches for cables & essentials [Sample Demo]', category: 'Accessories', price: 42, metric: '4.6 ★' }
+      ]
+    };
+  }
+  if (category === 'Restaurant') {
+    return {
+      heroBadge: 'Fresh Seasonal Kitchen',
+      items: [
+        { id: '1', title: 'Charred Herb Flatbread', subtitle: 'Wood-fired dough, whipped ricotta & roasted garlic [Sample Demo]', category: 'Starters', price: 14, metric: '4.9 ★' },
+        { id: '2', title: 'Crispy Citrus Salmon Bowl', subtitle: 'Jasmine rice, charred greens & sesame glaze [Sample Demo]', category: 'Mains', price: 24, metric: '4.8 ★' },
+        { id: '3', title: 'Wild Mushroom Truffle Pasta', subtitle: 'Fresh tagliatelle, thyme butter & aged parmesan [Sample Demo]', category: 'Mains', price: 22, metric: '4.9 ★' },
+        { id: '4', title: 'Smoked Espresso Tiramisu', subtitle: 'Layered mascarpone cream & cocoa dusting [Sample Demo]', category: 'Desserts', price: 11, metric: '4.9 ★' },
+        { id: '5', title: 'Spiced Blood Orange Cooler', subtitle: 'Fresh citrus, rosemary syrup & sparkling water [Sample Demo]', category: 'Drinks', price: 8, metric: '4.7 ★' }
       ]
     };
   }
@@ -147,7 +162,8 @@ export function getDomainCatalogItems(category: WebsiteCategory, spec: ProjectSp
 
 export function buildSiteRuntimeData(
   spec: ProjectSpecification,
-  c: BuildexCustomization
+  c: BuildexCustomization,
+  pagePlan?: WebsitePagePlan
 ): SiteRuntimeData {
   const brand = clean(spec.websiteName || 'Buildex Studio');
   const purpose = clean(spec.purpose || 'Modern responsive web application tailored to your vision.');
@@ -155,22 +171,28 @@ export function buildSiteRuntimeData(
   const styleKey = getDesignSystemKey(c.uiDesign.style);
 
   const registry = buildUniversalRouteRegistry(spec, c);
-  const routes = registry.routes;
-
-  const isLms =
-    spec.category === 'Education' ||
-    routes.some((r) =>
-      [
-        '/student-dashboard',
-        '/teacher-dashboard',
-        '/management-dashboard',
-        '/my-courses',
-        '/assignments',
-        '/assessments',
-        '/attendance',
-        '/gradebook'
-      ].includes(r.slug)
+  const routes = registry.routes.map((rt) => {
+    const matchedPlanPage = pagePlan?.pages?.find(
+      (pp) => pp.slug.toLowerCase() === rt.slug.toLowerCase() || pp.name.toLowerCase() === rt.name.toLowerCase()
     );
+    return matchedPlanPage
+      ? {
+          ...rt,
+          purpose: matchedPlanPage.purpose || rt.purpose,
+          description: matchedPlanPage.description || rt.description,
+          plannedSections: matchedPlanPage.sections.map((s) => ({
+            id: s.id,
+            name: s.name,
+            type: s.type,
+            description: s.description,
+            components: s.components
+          }))
+        }
+      : rt;
+  });
+
+  // CRITICAL: STRICT category isolation — NEVER turn on LMS/Education views for Ecommerce, SaaS, etc.
+  const isLms = spec.category === 'Education';
 
   const primaryLangKey: 'English' | 'Tamil' | 'Hindi' =
     c.techStack.contentLanguage === 'Tamil'

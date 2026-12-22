@@ -53,7 +53,8 @@ import type {
   BuildexCustomization,
   LayoutSectionConfig,
   ProjectSpecification,
-  SectionLayoutMode
+  SectionLayoutMode,
+  WebsitePagePlan
 } from '../../types/buildex';
 
 export type CategoryTabId =
@@ -73,6 +74,7 @@ type RightPanelMode = 'manual' | 'ai' | 'quality';
 interface StepCustomizeProps {
   spec: ProjectSpecification;
   customization: BuildexCustomization;
+  pagePlan?: WebsitePagePlan;
   initialTab?: CategoryTabId;
   canUndo: boolean;
   canRedo: boolean;
@@ -88,6 +90,7 @@ interface StepCustomizeProps {
 export const StepCustomize: React.FC<StepCustomizeProps> = ({
   spec,
   customization: rawCustomization,
+  pagePlan,
   initialTab = 'colours',
   canUndo,
   canRedo,
@@ -428,6 +431,7 @@ export const StepCustomize: React.FC<StepCustomizeProps> = ({
           <LiveDesignPreview
             spec={spec}
             customization={customization}
+            pagePlan={pagePlan}
             baselineCustomization={baselineRef.current}
             externalReplayTick={animDemoPulse}
             selectedSectionId={selectedSectionId}

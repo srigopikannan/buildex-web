@@ -13,11 +13,12 @@ import {
   Layers
 } from 'lucide-react';
 import { Badge } from '../ui/Badge';
-import type { BuildexCustomization, ProjectSpecification } from '../../types/buildex';
+import type { BuildexCustomization, ProjectSpecification, WebsitePagePlan } from '../../types/buildex';
 
 interface LiveDesignPreviewProps {
   spec: ProjectSpecification;
   customization: BuildexCustomization;
+  pagePlan?: WebsitePagePlan;
   baselineCustomization?: BuildexCustomization | null;
   externalReplayTick?: number;
   selectedSectionId?: string | null;
@@ -35,6 +36,7 @@ const VIEWPORT_WIDTHS = {
 export const LiveDesignPreview: React.FC<LiveDesignPreviewProps> = ({
   spec,
   customization,
+  pagePlan,
   baselineCustomization = null,
   externalReplayTick = 0,
   selectedSectionId = null,
@@ -85,6 +87,7 @@ export const LiveDesignPreview: React.FC<LiveDesignPreviewProps> = ({
         payload: {
           spec,
           customization: cust,
+          pagePlan,
           replayTick: tick,
           selectedSectionId: allowInspect ? selectedSectionId : null,
           inspectMode: allowInspect ? inspectMode : false,
@@ -117,7 +120,7 @@ export const LiveDesignPreview: React.FC<LiveDesignPreviewProps> = ({
     };
     window.addEventListener('message', onMessage);
     return () => window.removeEventListener('message', onMessage);
-  }, [spec, customization, baselineCustomization, effectiveReplayTick, compareMode, fullscreen, selectedSectionId, inspectMode, activeRoute]);
+  }, [spec, customization, pagePlan, baselineCustomization, effectiveReplayTick, compareMode, fullscreen, selectedSectionId, inspectMode, activeRoute]);
 
   useEffect(() => {
     syncFrame(iframeRef.current, customization, effectiveReplayTick, true);
@@ -127,7 +130,7 @@ export const LiveDesignPreview: React.FC<LiveDesignPreviewProps> = ({
     if (fullscreen) {
       syncFrame(fullIframeRef.current, customization, effectiveReplayTick, true);
     }
-  }, [spec, customization, baselineCustomization, effectiveReplayTick, compareMode, fullscreen, selectedSectionId, inspectMode, activeRoute]);
+  }, [spec, customization, pagePlan, baselineCustomization, effectiveReplayTick, compareMode, fullscreen, selectedSectionId, inspectMode, activeRoute]);
 
   const handleResetPreview = () => {
     const home = enabledPages.find((p) => p.isHomepage)?.slug || enabledPages[0]?.slug || '/';

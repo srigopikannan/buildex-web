@@ -51,7 +51,7 @@ export const StepUnderstand: React.FC<StepUnderstandProps> = ({
             Edit Idea
           </Button>
           <Button variant="primary" onClick={onNext} rightIcon={<ArrowRight className="w-4 h-4" />}>
-            Customize Design
+            Review Page Plan
           </Button>
         </div>
       </div>
@@ -73,7 +73,7 @@ export const StepUnderstand: React.FC<StepUnderstandProps> = ({
                 onChange={(e) => update({ category: e.target.value as WebsiteCategory })}
                 className="w-full bg-[#F8F7F4] border border-[#E8E7ED] rounded-xl px-3.5 py-2.5 text-xs sm:text-sm text-[#182238]"
               >
-                {(['Ecommerce', 'Portfolio', 'SaaS', 'Education', 'Business', 'Blog', 'Custom'] as WebsiteCategory[]).map(c => (
+                {(['Ecommerce', 'Portfolio', 'SaaS', 'Education', 'Restaurant', 'Business', 'Blog', 'Social', 'Custom'] as WebsiteCategory[]).map(c => (
                   <option key={c} value={c}>{c}</option>
                 ))}
               </select>

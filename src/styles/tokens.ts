@@ -971,11 +971,23 @@ export function getRecommendedCustomization(category: WebsiteCategory, spec?: Pr
 
   const defaultPagesMap: Record<WebsiteCategory, WebsitePageItem[]> = {
     Ecommerce: [
-      { id: 'pg_home', slug: '/', name: 'Home', purpose: 'Hero showcase & featured products', enabled: true, isHomepage: true, category: 'Common Website Pages' },
-      { id: 'pg_shop', slug: '/shop', name: 'Shop', purpose: 'Filterable catalog with cart actions', enabled: true, category: 'E-commerce Pages' },
-      { id: 'pg_product_details', slug: '/product-details', name: 'Product Details', purpose: 'Specs & add to cart', enabled: true, category: 'E-commerce Pages' },
-      { id: 'pg_cart', slug: '/cart', name: 'Shopping Cart', purpose: 'Cart items and checkout summary', enabled: true, category: 'E-commerce Pages' },
+      { id: 'pg_home', slug: '/', name: 'Home', purpose: 'Hero showcase, categories, deals & featured products', enabled: true, isHomepage: true, category: 'Common Website Pages' },
+      { id: 'pg_shop', slug: '/all-products', name: 'All Products', purpose: 'Filterable catalog with cart actions', enabled: true, category: 'E-commerce Pages' },
+      { id: 'pg_product_details', slug: '/product-details', name: 'Product Details', purpose: 'Gallery, specs, reviews & add to cart', enabled: true, category: 'E-commerce Pages' },
+      { id: 'pg_cart', slug: '/cart', name: 'Shopping Cart', purpose: 'Cart items, quantity controls & price summary', enabled: true, category: 'E-commerce Pages' },
+      { id: 'pg_checkout', slug: '/checkout', name: 'Checkout', purpose: 'Delivery address, payment & order confirmation', enabled: true, category: 'E-commerce Pages' },
+      { id: 'pg_orders', slug: '/orders', name: 'My Orders', purpose: 'Order history, status badges & delivery tracking', enabled: true, category: 'E-commerce Pages' },
+      { id: 'pg_account', slug: '/account', name: 'Customer Account', purpose: 'Profile, saved addresses & security settings', enabled: true, category: 'E-commerce Pages' },
+      { id: 'pg_wishlist', slug: '/wishlist', name: 'Wishlist', purpose: 'Saved items for quick purchasing', enabled: true, category: 'E-commerce Pages' },
       { id: 'pg_contact', slug: '/contact', name: 'Contact Us', purpose: 'Customer support form', enabled: true, category: 'Common Website Pages' }
+    ],
+    Restaurant: [
+      { id: 'pg_res_home', slug: '/', name: 'Home', purpose: 'Dining hero, categories & signature dishes', enabled: true, isHomepage: true, category: 'Common Website Pages' },
+      { id: 'pg_res_menu', slug: '/menu', name: 'Menu', purpose: 'Categorized dishes with dietary tags & ordering', enabled: true, category: 'Common Website Pages' },
+      { id: 'pg_res_res', slug: '/reservations', name: 'Reservations', purpose: 'Book a table by date, time & party size', enabled: true, category: 'Common Website Pages' },
+      { id: 'pg_res_cart', slug: '/cart', name: 'Cart & Food Order', purpose: 'Review order and place pickup/delivery', enabled: true, category: 'E-commerce Pages' },
+      { id: 'pg_res_track', slug: '/order-tracking', name: 'Order Tracking', purpose: 'Live kitchen & delivery progress', enabled: true, category: 'E-commerce Pages' },
+      { id: 'pg_res_contact', slug: '/contact', name: 'Contact & Location', purpose: 'Hours, address & catering inquiry', enabled: true, category: 'Common Website Pages' }
     ],
     Portfolio: [
       { id: 'pg_home', slug: '/', name: 'Home', purpose: 'Hero introduction & selected work', enabled: true, isHomepage: true, category: 'Common Website Pages' },

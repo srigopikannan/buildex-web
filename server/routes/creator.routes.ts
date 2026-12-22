@@ -7,6 +7,7 @@ import { RequirementService } from '../services/requirement.service.js';
 import { DesignIntelligenceService } from '../services/design-intelligence.service.js';
 import { RequirementValidatorService } from '../services/requirement-validator.service.js';
 import { GeneratorService } from '../services/generator.service.js';
+import { generateCategoryPagePlan, regeneratePagePlanSafely } from '../../shared/page-planner.js';
 import { validateTechCompatibility, getContrastRatio } from '../../src/styles/tokens.js';
 import type { BuildexProjectConfig, WebsiteAnalysisReport } from '../../src/types/buildex.js';
 
@@ -89,13 +90,14 @@ creatorRouter.post('/understand', async (req: Request, res: Response) => {
       understood.specification,
       referenceAnalysis?.colors?.length ? referenceAnalysis.colors : undefined
     );
+    const pagePlan = generateCategoryPagePlan(understood.specification, referenceAnalysis);
     const config: BuildexProjectConfig = {
       sourceType,
       rawDescription: description,
       referenceUrl,
       referenceMode,
       referenceAnalysis,
-      githubUrl,
+      pagePlan,
       specification: understood.specification,
       customization
     };
@@ -175,12 +177,23 @@ creatorRouter.post('/validate-stack', (req: Request, res: Response) => {
   res.json({ issues, contrast });
 });
 
+creatorRouter.post('/page-plan', (req: Request, res: Response) => {
+  const { specification, referenceAnalysis, currentPlan, preserveManualEdits = true } = req.body;
+  if (!specification) {
+    return res.status(400).json({ error: 'specification is required.' });
+  }
+  const pagePlan = currentPlan
+    ? regeneratePagePlanSafely(currentPlan, specification, referenceAnalysis, Boolean(preserveManualEdits))
+    : generateCategoryPagePlan(specification, referenceAnalysis);
+  res.json({ pagePlan });
+});
+
 creatorRouter.post('/validate-requirements', (req: Request, res: Response) => {
-  const { specification, customization, referenceAnalysis } = req.body;
+  const { specification, customization, referenceAnalysis, pagePlan } = req.body;
   if (!specification || !customization) {
     return res.status(400).json({ error: 'specification and customization are required.' });
   }
-  const report = reqValidator.validateBeforeGeneration(specification, customization, referenceAnalysis);
+  const report = reqValidator.validateBeforeGeneration(specification, customization, referenceAnalysis, pagePlan);
   res.json({ report });
 });
 
@@ -216,6 +229,18 @@ creatorRouter.post('/generate/:projectId', async (req: Request, res: Response) =
   const config = bodyConfig || (JSON.parse(project.config_json || '{}') as BuildexProjectConfig);
   if (!config?.specification || !config?.customization) {
     return res.status(400).json({ error: 'Project configuration must be saved before generation.' });
+  }
+  if (config.pagePlan && !config.pagePlan.approved) {
+    return res.status(400).json({ error: 'AI Page Plan must be explicitly approved before generating the final website.' });
+  }
+  const preCheck = reqValidator.validateBeforeGeneration(
+    config.specification,
+    config.customization,
+    config.referenceAnalysis,
+    config.pagePlan
+  );
+  if (preCheck.unrelatedLeakage.length > 0) {
+    return res.status(400).json({ error: preCheck.unrelatedLeakage.join(' ') });
   }
 
   try {
@@ -318,12 +343,14 @@ creatorRouter.post('/recreate/:projectId', async (req: Request, res: Response) =
   });
 
   const customization = designIntel.recommendCustomization(understood.specification, report.colors);
+  const pagePlan = generateCategoryPagePlan(understood.specification, report);
   const config: BuildexProjectConfig = {
     sourceType: report.sourceType,
     rawDescription: report.summary,
     referenceUrl: report.target,
     referenceMode: report.referenceMode || 'recreate',
     referenceAnalysis: report,
+    pagePlan,
     specification: understood.specification,
     customization
   };

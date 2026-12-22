@@ -82,6 +82,14 @@ function buildDomainCatalog(spec: ProjectSpecification) {
       { id: '4', title: 'Compact Travel Companion', tag: 'Accessories', price: '$52', desc: '[Sample Demo] Lightweight modular everyday carry.' }
     ];
   }
+  if (spec.category === 'Restaurant') {
+    return [
+      { id: '1', title: 'Charred Herb Flatbread', tag: 'Starters', price: '$14', desc: '[Sample Demo] Wood-fired dough, whipped ricotta & roasted garlic.' },
+      { id: '2', title: 'Crispy Citrus Salmon Bowl', tag: 'Mains', price: '$24', desc: '[Sample Demo] Jasmine rice, charred greens & sesame glaze.' },
+      { id: '3', title: 'Wild Mushroom Truffle Pasta', tag: 'Mains', price: '$22', desc: '[Sample Demo] Fresh tagliatelle, thyme butter & aged parmesan.' },
+      { id: '4', title: 'Smoked Espresso Tiramisu', tag: 'Desserts', price: '$11', desc: '[Sample Demo] Layered mascarpone cream & cocoa dusting.' }
+    ];
+  }
   if (spec.category === 'Portfolio') {
     return [
       { id: '1', title: `${spec.websiteName} Case Study 01`, tag: 'Identity', price: '2026', desc: `[Sample Demo] ${spec.purpose.slice(0, 72)}` },
@@ -242,10 +250,10 @@ export const PreviewDomainModule: React.FC<PreviewDomainModuleProps> = ({
     );
   }
 
-  // 2. LMS / EDUCATION SPECIFIC INTERACTIVE PAGES
+  // 2. LMS / EDUCATION SPECIFIC INTERACTIVE PAGES (STRICTLY guarded by spec.category === 'Education')
   if (
-    slug === '/assignments' ||
-    slug === '/submission-evaluation'
+    spec.category === 'Education' &&
+    (slug === '/assignments' || slug === '/submission-evaluation')
   ) {
     return (
       <section className="space-y-4 bx-preview-reveal">
@@ -656,8 +664,11 @@ export const PreviewDomainModule: React.FC<PreviewDomainModuleProps> = ({
     );
   }
 
-  // 3. ROLE-SPECIFIC DASHBOARDS FOR LMS
-  if (slug === '/student-dashboard' || slug === '/teacher-dashboard' || slug === '/management-dashboard') {
+  // 3. ROLE-SPECIFIC DASHBOARDS FOR LMS (STRICTLY guarded by spec.category === 'Education')
+  if (
+    spec.category === 'Education' &&
+    (slug === '/student-dashboard' || slug === '/teacher-dashboard' || slug === '/management-dashboard')
+  ) {
     const roleCards =
       slug === '/teacher-dashboard'
         ? [

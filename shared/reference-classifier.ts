@@ -172,6 +172,21 @@ export const KNOWN_REFERENCE_PROFILES: DomainCategoryProfile[] = [
     features: ['Project Gallery & Filters', 'Case Study Details', 'Direct Inquiry Form'],
     designSummary: ['Minimal gallery aesthetic', 'Expressive display typography', 'Whitespace-rich image cards'],
     uxPatterns: ['Smooth project reveal hover', 'Minimal top navigation', 'Focused inquiry flow']
+  },
+  {
+    pattern: /(^|\.)(zomato|swiggy|doordash|ubereats|opentable|yelp|grubhub)\.(com|in|org|net|co\.[a-z]{2}|[a-z]{2})$/i,
+    brand: 'Restaurant & Dining',
+    category: 'Restaurant',
+    categoryLabel: 'Restaurant & Food Ordering Platform',
+    businessType: 'Dining, Menu & Online Ordering',
+    purpose: 'Restaurant website featuring curated food menus, categories, table reservations, online cart ordering, and live order tracking.',
+    targetAudience: 'Diners, food lovers, and local customers',
+    userRoles: ['Guest', 'Customer', 'Staff'],
+    components: ['Header navigation', 'Hero dining banner', 'Food category tabs', 'Menu cards', 'Reservation form', 'Cart summary', 'Order tracking bar', 'Footer'],
+    pages: ['Home', 'Menu', 'Reservations', 'Shopping Cart', 'Order Tracking', 'Contact Us'],
+    features: ['Categorized Food Menu', 'Table Reservations', 'Cart & Food Ordering', 'Order Status Tracking'],
+    designSummary: ['Appetizing editorial food layout', 'Menu category tabs', 'Warm dining call-to-actions'],
+    uxPatterns: ['Dietary filter pills', 'Quick add-to-order controls', 'Date/time reservation picker']
   }
 ];
 
@@ -231,7 +246,7 @@ export function inferCategoryFromSignals(params: {
   const { url = '', title = '', metaDescription = '', visibleText = '', jsonLdTypes = [], userDescription = '', explicitCategory } = params;
 
   // 1. Explicit user-selected category wins if valid
-  if (explicitCategory && ['Ecommerce', 'Portfolio', 'SaaS', 'Education', 'Business', 'Blog', 'Social', 'Custom'].includes(explicitCategory)) {
+  if (explicitCategory && ['Ecommerce', 'Portfolio', 'SaaS', 'Education', 'Restaurant', 'Business', 'Blog', 'Social', 'Custom'].includes(explicitCategory)) {
     const prof = matchKnownDomainProfile(url);
     return {
       category: explicitCategory,
@@ -269,6 +284,9 @@ export function inferCategoryFromSignals(params: {
   }
   if (/\b(blogposting|newsarticle|article)\b/.test(ld)) {
     return { category: 'Blog', categoryLabel: 'Editorial / Blog', businessType: 'Digital Publication', confidence: 'high', evidence: 'Detected Schema.org Article/BlogPosting markup', profile: null };
+  }
+  if (/\b(restaurant|foodestablishment|bakery|cafeorcoffeeshop|menu)\b/.test(ld)) {
+    return { category: 'Restaurant', categoryLabel: 'Restaurant & Food Ordering', businessType: 'Dining & Food Service', confidence: 'high', evidence: 'Detected Schema.org Restaurant markup', profile: null };
   }
 
   // 4. Weighted multi-signal scoring from extracted title + meta + visible HTML text (STRICTLY isolated from old projects!)
@@ -312,6 +330,12 @@ export function inferCategoryFromSignals(params: {
       label: 'SaaS / Developer Platform',
       score:
         count(/\b(saas|api|developer|repository|repositories|pull request|pricing|free trial|enterprise|workflow|cloud platform|integrations|billing|documentation)\b/) * 3
+    },
+    {
+      category: 'Restaurant',
+      label: 'Restaurant & Food Ordering',
+      score:
+        count(/\b(restaurant|menu|food|dishes?|appetizers?|entrees?|desserts?|reservation|book a table|dine in|takeout|delivery|chef|cuisine|cafe|bistro|bakery)\b/) * 4
     },
     {
       category: 'Business',

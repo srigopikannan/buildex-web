@@ -3,6 +3,7 @@ export type WebsiteCategory =
   | 'Portfolio'
   | 'SaaS'
   | 'Education'
+  | 'Restaurant'
   | 'Business'
   | 'Blog'
   | 'Social'
@@ -423,6 +424,61 @@ export interface ProjectVersionRecord {
 
 export type ReferenceMode = 'recreate' | 'inspiration';
 
+export type PagePlanSectionType =
+  | LayoutSectionType
+  | 'navigation'
+  | 'search'
+  | 'categories'
+  | 'deals'
+  | 'filters'
+  | 'gallery'
+  | 'reviews'
+  | 'cart-items'
+  | 'checkout-form'
+  | 'orders'
+  | 'profile'
+  | 'menu'
+  | 'reservations'
+  | 'pricing'
+  | 'analytics'
+  | 'courses'
+  | 'assignments'
+  | 'progress'
+  | 'skills'
+  | 'timeline'
+  | 'footer';
+
+export interface PagePlanSection {
+  id: string;
+  name: string;
+  type: PagePlanSectionType;
+  description?: string;
+  components: string[];
+}
+
+export interface PlannedPage {
+  id: string;
+  slug: string;
+  name: string;
+  purpose: string;
+  description: string;
+  isHomepage?: boolean;
+  isCustom?: boolean;
+  manuallyEdited?: boolean;
+  navigationGroup?: 'primary' | 'secondary' | 'footer' | 'account';
+  interactions: string[];
+  sections: PagePlanSection[];
+}
+
+export interface WebsitePagePlan {
+  category: WebsiteCategory;
+  generatedAt: string;
+  approved: boolean;
+  approvedAt?: string;
+  version: number;
+  pages: PlannedPage[];
+}
+
 export interface BuildexProjectConfig {
   sourceType: InputSourceType;
   rawDescription: string;
@@ -430,6 +486,7 @@ export interface BuildexProjectConfig {
   githubUrl?: string;
   referenceMode?: ReferenceMode;
   referenceAnalysis?: WebsiteAnalysisReport;
+  pagePlan?: WebsitePagePlan;
   specification: ProjectSpecification;
   customization: BuildexCustomization;
 }

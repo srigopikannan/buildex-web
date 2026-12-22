@@ -273,10 +273,20 @@ export const BuildexApi = {
       method: 'POST',
       body: JSON.stringify({ techStack, colours })
     }),
-  validateRequirements: (specification: any, customization: any, referenceAnalysis?: any) =>
+  validateRequirements: (specification: any, customization: any, referenceAnalysis?: any, pagePlan?: any) =>
     requestJson<{ report: any }>(`${API}/creator/validate-requirements`, {
       method: 'POST',
-      body: JSON.stringify({ specification, customization, referenceAnalysis })
+      body: JSON.stringify({ specification, customization, referenceAnalysis, pagePlan })
+    }),
+  generatePagePlan: (payload: {
+    specification: ProjectSpecification;
+    referenceAnalysis?: WebsiteAnalysisReport;
+    currentPlan?: any;
+    preserveManualEdits?: boolean;
+  }) =>
+    requestJson<{ pagePlan: any }>(`${API}/creator/page-plan`, {
+      method: 'POST',
+      body: JSON.stringify(payload)
     }),
   saveCreatorConfig: (projectId: string, config: BuildexProjectConfig) =>
     requestJson<{ project: Project }>(`${API}/creator/save-config/${projectId}`, {

@@ -301,6 +301,7 @@ export const StepResults: React.FC<StepResultsProps> = ({
         <LiveDesignPreview
           spec={spec}
           customization={c}
+          pagePlan={config.pagePlan}
         />
       </div>
 

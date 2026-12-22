@@ -22,7 +22,9 @@ export function resolveComponentNameForRoute(slug: string, isLms: boolean, isCus
   if (/^\/(login|signup|forgot-password|reset-password|email-verification)$/.test(s)) return 'AuthView';
   if (/^\/(contact|contact-us)$/.test(s)) return 'ContactView';
   if (s === '/pricing') return 'PricingView';
-  if (/^\/(shop|products|product-categories|product-details|cart|wishlist|checkout|payment-success|order-history|order-tracking)$/.test(s)) return 'CommerceView';
+  if (/^\/(shop|products|all-products|product-categories|categories|product-details|search|search-results|cart|wishlist|checkout|payment-success|orders|my-orders|order-history|order-tracking)$/.test(s)) return 'CommerceView';
+  if (/^\/(menu|food-categories|reservations|book-table)$/.test(s)) return 'RestaurantView';
+  if (/^\/(account|customer-account|profile|account-settings|settings)$/.test(s)) return 'AccountView';
   if (/^\/(blog|blog-details|news|events|documentation|help-center)$/.test(s)) return 'BlogAndDocsView';
   if (s === '/faq') return 'FaqAccordionView';
   if (/^\/(about|about-us|team|careers|partners|privacy-policy|terms|terms-and-conditions|cookie-policy|sitemap)$/.test(s)) return 'EditorialContentView';
@@ -53,13 +55,8 @@ export function buildUniversalRouteRegistry(
           }
         ];
 
-  const isLms =
-    spec.category === 'Education' ||
-    sourcePages.some((p) =>
-      ['/student-dashboard', '/teacher-dashboard', '/management-dashboard', '/my-courses', '/assignments', '/gradebook'].includes(
-        normalizeRoutePath(p.slug)
-      )
-    );
+  // CRITICAL: Strict category isolation — LMS workspace activates ONLY for Education projects
+  const isLms = spec.category === 'Education';
 
   // Deduplicate & resolve conflicting slugs safely
   const usedSlugs = new Set<string>();
