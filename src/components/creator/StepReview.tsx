@@ -26,10 +26,10 @@ export const StepReview: React.FC<StepReviewProps> = ({ config, loading, onEdit,
   const [coverage, setCoverage] = useState<RequirementCoverageReport | null>(null);
 
   useEffect(() => {
-    BuildexApi.validateRequirements(spec, c)
+    BuildexApi.validateRequirements(spec, c, config.referenceAnalysis)
       .then(res => setCoverage(res.report))
       .catch(() => {});
-  }, [spec, c]);
+  }, [spec, c, config.referenceAnalysis]);
 
   return (
     <div className="max-w-5xl mx-auto w-full space-y-6">

@@ -61,7 +61,8 @@ function BuildexRouter() {
   const [pendingRoute, setPendingRoute] = useState<AppRoute | null>(null);
   const [creatorMode, setCreatorMode] = useState<'describe' | 'import' | 'analyze'>('describe');
   const [creatorFreshKey, setCreatorFreshKey] = useState(0);
-  const [creatorFresh, setCreatorFresh] = useState(false);
+  const [creatorFresh, setCreatorFresh] = useState(true);
+  const [editingProjectId, setEditingProjectId] = useState<string | null>(null);
 
   useEffect(() => {
     const onPop = () => setRoute(resolveInitialRoute());
@@ -71,10 +72,12 @@ function BuildexRouter() {
 
   const navigate = (
     nextRoute: AppRoute,
-    opts?: { creatorMode?: 'describe' | 'import' | 'analyze'; signedOut?: boolean }
+    opts?: { creatorMode?: 'describe' | 'import' | 'analyze'; editProjectId?: string | null; signedOut?: boolean }
   ) => {
     if (opts?.signedOut) {
       setPendingRoute(null);
+      setEditingProjectId(null);
+      setCreatorFresh(true);
       setRoute('landing');
       if (window.location.pathname !== '/') {
         window.history.replaceState({}, '', '/');
@@ -82,12 +85,18 @@ function BuildexRouter() {
       return;
     }
 
-    if (opts?.creatorMode) {
-      setCreatorMode(opts.creatorMode);
+    if (opts?.editProjectId) {
+      // Explicit "Continue Editing" / "Edit Website" flow ONLY
+      setEditingProjectId(opts.editProjectId);
+      setCreatorFresh(false);
+      setCreatorFreshKey((k) => k + 1);
+    } else if (opts?.creatorMode || nextRoute === 'creator') {
+      // Opening Website Creator for a new website MUST always start clean
+      // regardless of which project is currently selected in the Workspace dropdown!
+      setCreatorMode(opts?.creatorMode || 'describe');
+      setEditingProjectId(null);
       setCreatorFresh(true);
       setCreatorFreshKey((k) => k + 1);
-    } else if (nextRoute === 'creator') {
-      setCreatorFresh(false);
     }
 
     // Enforce frontend route protection alongside backend requireAuthenticatedUser
@@ -181,6 +190,7 @@ function BuildexRouter() {
           key={creatorFreshKey}
           initialMode={creatorMode}
           freshStart={creatorFresh}
+          editingProjectId={editingProjectId}
           onNavigate={navigate}
         />
       )}

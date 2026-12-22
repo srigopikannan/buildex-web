@@ -421,11 +421,15 @@ export interface ProjectVersionRecord {
   created_at: string;
 }
 
+export type ReferenceMode = 'recreate' | 'inspiration';
+
 export interface BuildexProjectConfig {
   sourceType: InputSourceType;
   rawDescription: string;
   referenceUrl?: string;
   githubUrl?: string;
+  referenceMode?: ReferenceMode;
+  referenceAnalysis?: WebsiteAnalysisReport;
   specification: ProjectSpecification;
   customization: BuildexCustomization;
 }
@@ -507,15 +511,26 @@ export interface WebsiteAnalysisReport {
   sourceType: InputSourceType;
   target: string;
   status: 'completed' | 'failed';
+  accessStatus?: 'fetched' | 'blocked' | 'unreachable';
+  referenceMode?: ReferenceMode;
   errorMessage?: string;
   websiteName: string;
   summary: string;
   detectedCategory: WebsiteCategory;
+  categoryLabel?: string;
+  businessType?: string;
+  purpose?: string;
+  targetAudience?: string;
+  userRoles?: string[];
   qualityScore: number;
   colors: string[];
   fonts: string[];
   pages: Array<{ path: string; label: string; isAuthGated: boolean }>;
   components: string[];
+  designSummary?: string[];
+  uxPatterns?: string[];
+  suggestedFeatures?: string[];
+  responsiveSummary?: string[];
   observableApis: Array<{ method: string; path: string }>;
   detectedTech: Array<{ name: string; evidence: string; classification: 'Detected' | 'Inferred' }>;
   matches: AnalysisMatchItem[];

@@ -151,6 +151,26 @@ export function generateBuildexAiPrompt(
     `- **Target Audience:** ${spec.targetAudience}`,
     `- **User Roles:** ${spec.userRoles.join(', ') || 'Visitor'}`,
     `- **Design Direction:** ${spec.designDirection || dsMeta.name}`,
+    ...(config.referenceAnalysis
+      ? [
+          '',
+          `## Reference Website Analysis & Mode`,
+          `- **Reference URL:** ${config.referenceAnalysis.target}`,
+          `- **Reference Mode:** ${config.referenceMode === 'inspiration' ? 'Mode B — Use as Design Inspiration (retain category & visual direction with original branding)' : 'Mode A — Recreate Reference Design (reproduce layout structure, navigation, components & equivalent functionality)'}`,
+          `- **Detected Category (LOCKED):** ${config.referenceAnalysis.categoryLabel || config.referenceAnalysis.detectedCategory} (\`${config.referenceAnalysis.detectedCategory}\`)`,
+          ...(config.referenceAnalysis.businessType ? [`- **Business Type:** ${config.referenceAnalysis.businessType}`] : []),
+          ...(config.referenceAnalysis.components?.length
+            ? [`- **Detected Components:** ${config.referenceAnalysis.components.join(', ')}`]
+            : []),
+          ...(config.referenceAnalysis.designSummary?.length
+            ? [`- **Detected Design Structure:** ${config.referenceAnalysis.designSummary.join(', ')}`]
+            : []),
+          ...(config.referenceAnalysis.uxPatterns?.length
+            ? [`- **UX Patterns:** ${config.referenceAnalysis.uxPatterns.join(', ')}`]
+            : []),
+          `- **Consistency Rule:** Do NOT switch the website category away from **${config.referenceAnalysis.categoryLabel || config.referenceAnalysis.detectedCategory}** or inject unrelated templates.`
+        ]
+      : []),
     '',
     `## 2. Selected Website Pages (${enabledPages.length})`,
     ...enabledPages.map((p, idx) => {

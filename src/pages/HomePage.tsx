@@ -23,7 +23,10 @@ import type { AppRoute } from '../components/layout/AppShell';
 import type { Project } from '../types/buildex';
 
 interface HomePageProps {
-  onNavigate: (route: AppRoute, opts?: { creatorMode?: 'describe' | 'import' | 'analyze' }) => void;
+  onNavigate: (
+    route: AppRoute,
+    opts?: { creatorMode?: 'describe' | 'import' | 'analyze'; editProjectId?: string | null }
+  ) => void;
 }
 
 const SHOWCASE_PANELS = [
@@ -83,7 +86,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
 
   const openProjectInCreator = async (projectId: string) => {
     await selectProject(projectId);
-    onNavigate('creator');
+    onNavigate('creator', { editProjectId: projectId });
   };
 
   return (
@@ -211,7 +214,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
               desc: activeProject ? activeProject.name : 'Select latest workspace',
               icon: Play,
               accent: 'bg-[#EBF8F3] text-[#269B73]',
-              onClick: () => (activeProject ? onNavigate('creator') : onNavigate('projects'))
+              onClick: () => (activeProject ? onNavigate('creator', { editProjectId: activeProject.id }) : onNavigate('projects'))
             },
             {
               title: 'Import Project',
@@ -367,7 +370,7 @@ export const HomePage: React.FC<HomePageProps> = ({ onNavigate }) => {
                           variant="outline"
                           onClick={async () => {
                             await selectProject(project.id);
-                            onNavigate('creator');
+                            onNavigate('creator', { editProjectId: project.id });
                           }}
                         >
                           <Layers className="w-3.5 h-3.5" />

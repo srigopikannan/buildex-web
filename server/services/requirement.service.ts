@@ -1,5 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
+import dns from 'node:dns/promises';
+import net from 'node:net';
 import JSZip from 'jszip';
 import { v4 as uuidv4 } from 'uuid';
 import { AIProviderService } from './ai-provider.service.js';
@@ -7,14 +9,105 @@ import { MainOrchestrator } from './orchestrator.service.js';
 import { DATA_DIR } from '../db/client.js';
 import { AnalysisRepo } from '../db/repositories/analysis.repo.js';
 import { ProjectRepo } from '../db/repositories/project.repo.js';
+import {
+  extractDomainBrandName,
+  inferCategoryFromSignals,
+  matchKnownDomainProfile
+} from '../../shared/reference-classifier.js';
 import type {
   AnalysisMatchItem,
   InputSourceType,
   ProjectSpecification,
+  ReferenceMode,
   UploadedInputFile,
   WebsiteAnalysisReport,
   WebsiteCategory
 } from '../../src/types/buildex.js';
+
+function isPrivateIpAddress(ip: string): boolean {
+  const clean = ip.replace(/^\[|\]$/g, '');
+  if (net.isIPv4(clean)) {
+    const parts = clean.split('.').map(Number);
+    if (parts[0] === 0 || parts[0] === 10 || parts[0] === 127) return true;
+    if (parts[0] === 169 && parts[1] === 254) return true;
+    if (parts[0] === 172 && parts[1] >= 16 && parts[1] <= 31) return true;
+    if (parts[0] === 192 && parts[1] === 168) return true;
+    if (parts[0] === 100 && parts[1] >= 64 && parts[1] <= 127) return true;
+    if (parts[0] >= 224) return true;
+    return false;
+  }
+  if (net.isIPv6(clean)) {
+    const lower = clean.toLowerCase();
+    if (lower === '::1' || lower === '::' || lower.startsWith('fc') || lower.startsWith('fd') || lower.startsWith('fe80') || lower.startsWith('::ffff:127.') || lower.startsWith('::ffff:10.') || lower.startsWith('::ffff:192.168.') || lower.startsWith('::ffff:169.254.')) {
+      return true;
+    }
+    return false;
+  }
+  return false;
+}
+
+async function assertSafePublicUrl(rawUrl: string): Promise<URL> {
+  const parsed = new URL(rawUrl);
+  if (parsed.protocol !== 'http:' && parsed.protocol !== 'https:') {
+    throw new Error(`Blocked unsafe protocol "${parsed.protocol}". Only http: and https: URLs are allowed.`);
+  }
+  const host = parsed.hostname.toLowerCase().replace(/^\[|\]$/g, '');
+  if (
+    !host ||
+    host === 'localhost' ||
+    host.endsWith('.local') ||
+    host.endsWith('.internal') ||
+    host.endsWith('.localhost')
+  ) {
+    throw new Error(`Blocked internal/private hostname "${host}".`);
+  }
+  if (net.isIP(host) && isPrivateIpAddress(host)) {
+    throw new Error(`Blocked private/loopback IP address "${host}".`);
+  }
+  try {
+    const records = await dns.lookup(host, { all: true });
+    for (const rec of records) {
+      if (isPrivateIpAddress(rec.address)) {
+        throw new Error(`Blocked URL "${host}" because it resolves to a private network address.`);
+      }
+    }
+  } catch (err: any) {
+    if (err?.message?.startsWith('Blocked ')) throw err;
+    // Allow network error to surface naturally during fetch if DNS fails
+  }
+  return parsed;
+}
+
+async function safeFetchPublicUrl(rawUrl: string, maxRedirects = 5): Promise<{ response: globalThis.Response; finalUrl: URL }> {
+  let current = rawUrl;
+  for (let hop = 0; hop <= maxRedirects; hop++) {
+    const parsed = await assertSafePublicUrl(current);
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 12000);
+    let resp: globalThis.Response;
+    try {
+      resp = await fetch(parsed.href, {
+        redirect: 'manual',
+        signal: controller.signal,
+        headers: {
+          'User-Agent': 'Mozilla/5.0 (compatible; BUILDEX-Inspector/2.0; +https://buildex-web.vercel.app)',
+          Accept: 'text/html,application/xhtml+xml,application/xml;q=0.9,*/*;q=0.8',
+          'Accept-Language': 'en-US,en;q=0.9'
+        }
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+    if (resp.status >= 300 && resp.status < 400) {
+      const loc = resp.headers.get('location');
+      if (!loc) return { response: resp, finalUrl: parsed };
+      current = new URL(loc, parsed.href).href;
+      continue;
+    }
+    return { response: resp, finalUrl: parsed };
+  }
+  throw new Error('Too many redirects while fetching reference URL.');
+}
 
 const UPLOADS_DIR = path.join(DATA_DIR, 'uploads');
 if (!fs.existsSync(UPLOADS_DIR)) {
@@ -34,6 +127,8 @@ export interface UnderstandInput {
   designStyle?: string;
   technicalRequirements?: string;
   referenceUrl?: string;
+  referenceMode?: ReferenceMode;
+  referenceAnalysis?: WebsiteAnalysisReport;
   githubUrl?: string;
   githubToken?: string;
   files?: UploadedInputFile[];
@@ -423,21 +518,49 @@ export class RequirementService {
       .join(' ');
 
     const structured = this.parseStructuredPrompt(input.description || '');
-    const category = this.inferCategory(combinedText, input.category);
-    const websiteName = this.deriveTitle(input, category);
-    const features = this.extractRequestedFeatures(combinedText, input.mainFeatures, category);
-    const extractedPages = this.extractRequestedPages(combinedText, category);
+    const refAnalysis = input.referenceAnalysis;
+    const refMode: ReferenceMode = input.referenceMode || refAnalysis?.referenceMode || 'recreate';
+
+    // Prioritize verified Reference URL analysis / domain signals over accidental default drift
+    const signalResult = inferCategoryFromSignals({
+      url: input.referenceUrl || refAnalysis?.target,
+      title: refAnalysis?.websiteName,
+      metaDescription: refAnalysis?.summary,
+      userDescription: combinedText,
+      explicitCategory: input.category || (refAnalysis && refAnalysis.detectedCategory !== 'Custom' ? refAnalysis.detectedCategory : undefined)
+    });
+    const category = signalResult.category;
+    const websiteName =
+      refAnalysis && refMode === 'recreate' && refAnalysis.websiteName && !input.websiteName?.trim()
+        ? refAnalysis.websiteName
+        : this.deriveTitle(input, category);
+    const features = Array.from(
+      new Set([
+        ...(refAnalysis?.suggestedFeatures || signalResult.profile?.features || []),
+        ...this.extractRequestedFeatures(combinedText, input.mainFeatures, category)
+      ])
+    ).slice(0, 24);
+    const extractedPages =
+      refAnalysis && refAnalysis.pages.length >= 3
+        ? Array.from(new Set([...refAnalysis.pages.map((p) => p.label), ...this.extractRequestedPages(combinedText, category)]))
+        : signalResult.profile?.pages?.length
+        ? Array.from(new Set([...signalResult.profile.pages, ...this.extractRequestedPages(combinedText, category)]))
+        : this.extractRequestedPages(combinedText, category);
 
     // Optional real LLM enhancement if user configured an API key
     let llmSpec: Partial<ProjectSpecification> | null = null;
     let usedExternalAi = false;
     let providerUsed = 'buildex-requirement-analyzer';
 
+    const refPromptContext = refAnalysis
+      ? `\nREFERENCE WEBSITE ANALYSIS (STRICTLY LOCK CATEGORY — DO NOT SWITCH TO AN UNRELATED DOMAIN):\n- URL: ${refAnalysis.target}\n- Mode: ${refMode === 'inspiration' ? 'Use as Design Inspiration' : 'Recreate Reference Design'}\n- Category: ${refAnalysis.categoryLabel || refAnalysis.detectedCategory} (${refAnalysis.detectedCategory})\n- Business Type: ${refAnalysis.businessType || 'N/A'}\n- Detected Components: ${(refAnalysis.components || []).join(', ')}\n- Design Summary: ${(refAnalysis.designSummary || []).join(', ')}\n- UX Patterns: ${(refAnalysis.uxPatterns || []).join(', ')}\n`
+      : '';
+
     const llmRes = await this.aiProvider.complete(
-      `Extract a clean JSON ProjectSpecification for this website/application request. Do NOT invent features the user did not ask for or imply.\n\nRequest:\nName: ${websiteName}\nCategory hint: ${category}\nDescription: ${input.description}\nTarget Audience: ${input.targetAudience || 'Not specified'}\nPurpose: ${input.purpose || 'Not specified'}\nRequested Features: ${(input.mainFeatures || []).join(', ') || 'See description'}\nDesign Style: ${input.designStyle || 'Not specified'}\nTech Requirements: ${input.technicalRequirements || 'Not specified'}\nReference URL: ${input.referenceUrl || 'None'}\n\nReturn ONLY valid JSON with keys: websiteName, category (one of Ecommerce, Portfolio, SaaS, Education, Business, Blog, Custom), purpose, targetAudience, userRoles (string[]), mainFeatures (string[]), expectedPages (string[]), designDirection, uiComponents (string[]), navigationStructure, interactions (string[]), backendRequirements, databaseRequirements, authenticationRequirements, technicalPreferences, clarifications (string[]).`,
+      `Extract a clean JSON ProjectSpecification for this website/application request. Do NOT invent features unrelated to the request or switch away from the detected category.\n\nRequest:\nName: ${websiteName}\nCategory (LOCKED): ${category}\nDescription: ${input.description}\nTarget Audience: ${input.targetAudience || refAnalysis?.targetAudience || 'Not specified'}\nPurpose: ${input.purpose || refAnalysis?.purpose || 'Not specified'}\nRequested Features: ${(input.mainFeatures || features).join(', ') || 'See description'}\nDesign Style: ${input.designStyle || (refAnalysis?.designSummary || []).join(', ') || 'Not specified'}\nTech Requirements: ${input.technicalRequirements || 'Not specified'}\nReference URL: ${input.referenceUrl || 'None'}${refPromptContext}\n\nReturn ONLY valid JSON with keys: websiteName, category (MUST be "${category}" unless explicitly contradicted by user), purpose, targetAudience, userRoles (string[]), mainFeatures (string[]), expectedPages (string[]), designDirection, uiComponents (string[]), navigationStructure, interactions (string[]), backendRequirements, databaseRequirements, authenticationRequirements, technicalPreferences, clarifications (string[]).`,
       {
         userId: input.userId,
-        systemPrompt: 'You are Requirement Understanding in BUILDEX. Output strict JSON only. Never invent unrequested features.',
+        systemPrompt: 'You are Requirement Understanding in BUILDEX. Output strict JSON only. Never switch a reference e-commerce/video/travel/developer site into an unrelated category such as Education.',
         temperature: 0.2,
         maxTokens: 1500
       }
@@ -456,6 +579,11 @@ export class RequirementService {
       }
     }
 
+    // HARD GUARD: Never allow the LLM to silently override a locked reference category (e.g. Amazon -> Education)
+    if (llmSpec && refAnalysis && refAnalysis.detectedCategory !== 'Custom' && llmSpec.category && llmSpec.category !== refAnalysis.detectedCategory) {
+      llmSpec.category = refAnalysis.detectedCategory;
+    }
+
     const needsAuth =
       /\b(login|sign in|signup|account|dashboard|portal|member|admin|profile|user role|student|teacher)\b/i.test(combinedText) ||
       category === 'SaaS' ||
@@ -468,6 +596,10 @@ export class RequirementService {
     const detectedRoles =
       structured.roles.length > 0
         ? structured.roles
+        : refAnalysis?.userRoles?.length
+        ? refAnalysis.userRoles
+        : signalResult.profile?.userRoles?.length
+        ? signalResult.profile.userRoles
         : category === 'Education' && /\b(student|teacher|management|admin)\b/i.test(combinedText)
         ? ['Student', 'Teacher', 'Management / Administrator']
         : category === 'Education'
@@ -479,10 +611,18 @@ export class RequirementService {
     const spec: ProjectSpecification = {
       websiteName: llmSpec?.websiteName || websiteName,
       category: (llmSpec?.category as WebsiteCategory) || category,
-      purpose: llmSpec?.purpose || input.purpose?.trim() || structured.purposeText || input.description.trim().slice(0, 260),
+      purpose:
+        llmSpec?.purpose ||
+        input.purpose?.trim() ||
+        structured.purposeText ||
+        refAnalysis?.purpose ||
+        signalResult.profile?.purpose ||
+        input.description.trim().slice(0, 260),
       targetAudience:
         llmSpec?.targetAudience ||
         input.targetAudience?.trim() ||
+        refAnalysis?.targetAudience ||
+        signalResult.profile?.targetAudience ||
         (category === 'Business'
           ? 'Prospective clients and partners'
           : category === 'Ecommerce'
@@ -504,19 +644,29 @@ export class RequirementService {
         llmSpec?.designDirection ||
         input.designStyle?.trim() ||
         structured.designDirection ||
+        (refAnalysis?.designSummary || []).join(', ') ||
+        (signalResult.profile?.designSummary || []).join(', ') ||
         'Clean modern hierarchy with balanced whitespace and accessible contrast',
       uiComponents:
         Array.isArray(llmSpec?.uiComponents) && llmSpec.uiComponents.length > 0
           ? llmSpec.uiComponents
+          : refAnalysis?.components?.length
+          ? refAnalysis.components
+          : signalResult.profile?.components?.length
+          ? signalResult.profile.components
           : ['Navigation Sidebar/Header', 'Role Dashboard', 'Interactive Modules', 'Data Tables & Cards', 'Footer'],
       navigationStructure:
         llmSpec?.navigationStructure ||
-        (/sidebar/i.test(combinedText) || category === 'Education'
+        (/sidebar/i.test(combinedText) || category === 'Education' || /sidebar/i.test((refAnalysis?.uxPatterns || signalResult.profile?.uxPatterns || []).join(' '))
           ? 'Role-based sidebar navigation switching across user roles with responsive mobile drawer'
           : 'Top horizontal navigation bar with responsive mobile menu and clear active state'),
       interactions:
         Array.isArray(llmSpec?.interactions) && llmSpec.interactions.length > 0
           ? llmSpec.interactions
+          : refAnalysis?.uxPatterns?.length
+          ? refAnalysis.uxPatterns
+          : signalResult.profile?.uxPatterns?.length
+          ? signalResult.profile.uxPatterns
           : features.slice(0, 4),
       backendRequirements:
         llmSpec?.backendRequirements ||
@@ -578,6 +728,9 @@ export class RequirementService {
 
       let target = url || description?.slice(0, 80) || files[0]?.name || 'Reference Input';
       let html = '';
+      let visibleText = '';
+      let jsonLdTypes: string[] = [];
+      let accessStatus: 'fetched' | 'blocked' | 'unreachable' = 'fetched';
       let headersObj: Record<string, string> = {};
       let title = '';
       let metaDescription = '';
@@ -585,6 +738,9 @@ export class RequirementService {
       const fonts = new Set<string>();
       const pages: Array<{ path: string; label: string; isAuthGated: boolean }> = [];
       const components = new Set<string>();
+      const designSummary = new Set<string>();
+      const uxPatterns = new Set<string>();
+      const responsiveSummary = new Set<string>();
       const observableApis: Array<{ method: string; path: string }> = [];
       const detectedTech: Array<{ name: string; evidence: string; classification: 'Detected' | 'Inferred' }> = [];
       const matches: AnalysisMatchItem[] = [];
@@ -592,81 +748,155 @@ export class RequirementService {
 
       if (sourceType === 'url') {
         if (!url?.trim()) throw new Error('A valid public URL is required.');
-        const normalized = url.startsWith('http') ? url.trim() : `https://${url.trim()}`;
-        const parsed = new URL(normalized);
+        const rawTrimmed = url.trim();
+        const hasScheme = /^[a-z][a-z0-9+.-]*:\/\//i.test(rawTrimmed) || /^(javascript|data|vbscript|file):/i.test(rawTrimmed);
+        const normalized = hasScheme ? rawTrimmed : `https://${rawTrimmed}`;
+        await assertSafePublicUrl(normalized);
+        const domainProfile = matchKnownDomainProfile(normalized);
+        const brandName = extractDomainBrandName(normalized);
+        let parsed = new URL(normalized);
         target = parsed.href;
 
-        const controller = new AbortController();
-        const timer = setTimeout(() => controller.abort(), 12000);
-        let resp: globalThis.Response;
         try {
-          resp = await fetch(normalized, {
-            signal: controller.signal,
-            headers: {
-              'User-Agent': 'BUILDEX-Inspector/1.0 (Respectful Public Metadata Analysis)'
-            }
+          const { response: resp, finalUrl } = await safeFetchPublicUrl(normalized);
+          parsed = finalUrl;
+          target = parsed.href;
+          resp.headers.forEach((v, k) => {
+            headersObj[k.toLowerCase()] = v;
           });
-        } finally {
-          clearTimeout(timer);
-        }
-
-        if (!resp.ok) {
-          throw new Error(`Target URL returned HTTP ${resp.status} (${resp.statusText}).`);
-        }
-
-        resp.headers.forEach((v, k) => {
-          headersObj[k.toLowerCase()] = v;
-        });
-
-        html = await resp.text();
-        const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
-        title = titleMatch ? titleMatch[1].replace(/\s+/g, ' ').trim() : parsed.hostname;
-        const descMatch = html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i);
-        metaDescription = descMatch ? descMatch[1].trim() : '';
-
-        // Extract hex colors & fonts observed in HTML/inline CSS
-        for (const m of html.matchAll(/#([0-9a-fA-F]{6})\b/g)) {
-          if (colors.size < 8) colors.add(`#${m[1].toUpperCase()}`);
-        }
-        for (const m of html.matchAll(/font-family:\s*['"]?([a-zA-Z\s-]+)['"]?/gi)) {
-          const f = m[1].trim();
-          if (f && f.length < 30 && !/inherit|sans-serif|serif|monospace/i.test(f)) {
-            fonts.add(f);
+          if (!resp.ok) {
+            if (domainProfile) {
+              accessStatus = 'blocked';
+              title = `${brandName} (${domainProfile.categoryLabel})`;
+              metaDescription = domainProfile.purpose;
+              domainProfile.components.forEach((c) => components.add(c));
+              domainProfile.designSummary.forEach((d) => designSummary.add(d));
+              domainProfile.uxPatterns.forEach((u) => uxPatterns.add(u));
+              domainProfile.pages.forEach((label) =>
+                pages.push({
+                  path: label === 'Home' ? '/' : `/${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+                  label,
+                  isAuthGated: /login|signup|account|orders|dashboard/i.test(label)
+                })
+              );
+              limitations.push(
+                `Target returned HTTP ${resp.status} (automated access blocked / bot protection). No HTML colours or private details were fabricated; verified domain category and structural profile applied. Upload a screenshot for exact visual colour/font extraction.`
+              );
+            } else {
+              throw new Error(`Target URL returned HTTP ${resp.status} (${resp.statusText}). Upload a screenshot or provide another accessible URL.`);
+            }
+          } else {
+            const rawHtml = await resp.text();
+            html = rawHtml.slice(0, 2_000_000);
+          }
+        } catch (fetchErr: any) {
+          if (fetchErr?.message?.startsWith('Blocked ')) throw fetchErr;
+          if (domainProfile) {
+            accessStatus = 'blocked';
+            title = `${brandName} (${domainProfile.categoryLabel})`;
+            metaDescription = domainProfile.purpose;
+            domainProfile.components.forEach((c) => components.add(c));
+            domainProfile.designSummary.forEach((d) => designSummary.add(d));
+            domainProfile.uxPatterns.forEach((u) => uxPatterns.add(u));
+            domainProfile.pages.forEach((label) =>
+              pages.push({
+                path: label === 'Home' ? '/' : `/${label.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`,
+                label,
+                isAuthGated: /login|signup|account|orders|dashboard/i.test(label)
+              })
+            );
+            limitations.push(
+              `Live URL fetch failed (${fetchErr?.message || 'network timeout'}). No HTML colours or private details were fabricated; verified domain category and structural profile applied. Upload a screenshot for exact visual extraction.`
+            );
+          } else {
+            throw fetchErr;
           }
         }
 
-        // Discover internal links
-        const seenRoutes = new Set<string>(['/']);
-        pages.push({ path: '/', label: 'Home', isAuthGated: false });
-        for (const m of html.matchAll(/<a[^>]+href=["'](\/[^"'#?]*|https?:\/\/[^"'#?]*)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
-          const href = m[1];
-          const label = m[2].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
-          let relPath = href;
-          if (href.startsWith('http')) {
-            try {
-              const u = new URL(href);
-              if (u.hostname !== parsed.hostname) continue;
-              relPath = u.pathname || '/';
-            } catch {
-              continue;
+        if (html) {
+          const titleMatch = html.match(/<title[^>]*>([\s\S]*?)<\/title>/i);
+          const ogTitle = html.match(/<meta[^>]+property=["']og:title["'][^>]+content=["']([^"']*)["']/i)?.[1];
+          const ogSiteName = html.match(/<meta[^>]+property=["']og:site_name["'][^>]+content=["']([^"']*)["']/i)?.[1];
+          title = (ogSiteName || titleMatch?.[1] || ogTitle || parsed.hostname).replace(/\s+/g, ' ').trim().slice(0, 80);
+
+          const descMatch = html.match(/<meta[^>]+name=["']description["'][^>]+content=["']([^"']*)["']/i);
+          const ogDesc = html.match(/<meta[^>]+property=["']og:description["'][^>]+content=["']([^"']*)["']/i)?.[1];
+          metaDescription = (descMatch?.[1] || ogDesc || '').trim();
+
+          // Extract JSON-LD Schema.org @type markers
+          for (const ldMatch of html.matchAll(/<script[^>]+type=["']application\/ld\+json["'][^>]*>([\s\S]*?)<\/script>/gi)) {
+            for (const tm of ldMatch[1].matchAll(/"@type"\s*:\s*"([^"]+)"/g)) {
+              if (jsonLdTypes.length < 12) jsonLdTypes.push(tm[1]);
             }
           }
-          if (!seenRoutes.has(relPath) && pages.length < 12) {
-            seenRoutes.add(relPath);
-            pages.push({
-              path: relPath,
-              label: label || relPath.replace(/^\//, '') || 'Page',
-              isAuthGated: /login|signin|account|admin|dashboard/i.test(relPath)
-            });
+
+          visibleText = html
+            .replace(/<script[\s\S]*?<\/script>/gi, ' ')
+            .replace(/<style[\s\S]*?<\/style>/gi, ' ')
+            .replace(/<[^>]+>/g, ' ')
+            .replace(/\s+/g, ' ')
+            .trim()
+            .slice(0, 12000);
+
+          // Extract hex colors & fonts observed in HTML/inline CSS
+          for (const m of html.matchAll(/#([0-9a-fA-F]{6})\b/g)) {
+            if (colors.size < 10) colors.add(`#${m[1].toUpperCase()}`);
+          }
+          for (const m of html.matchAll(/font-family:\s*['"]?([a-zA-Z\s-]+)['"]?/gi)) {
+            const f = m[1].trim();
+            if (f && f.length < 30 && !/inherit|sans-serif|serif|monospace/i.test(f)) {
+              fonts.add(f);
+            }
+          }
+
+          // Discover internal links
+          const seenRoutes = new Set<string>(['/']);
+          pages.push({ path: '/', label: 'Home', isAuthGated: false });
+          for (const m of html.matchAll(/<a[^>]+href=["'](\/[^"'#?]*|https?:\/\/[^"'#?]*)["'][^>]*>([\s\S]*?)<\/a>/gi)) {
+            const href = m[1];
+            const label = m[2].replace(/<[^>]+>/g, '').replace(/\s+/g, ' ').trim();
+            let relPath = href;
+            if (href.startsWith('http')) {
+              try {
+                const u = new URL(href);
+                if (u.hostname !== parsed.hostname) continue;
+                relPath = u.pathname || '/';
+              } catch {
+                continue;
+              }
+            }
+            if (!seenRoutes.has(relPath) && pages.length < 12) {
+              seenRoutes.add(relPath);
+              pages.push({
+                path: relPath,
+                label: (label || relPath.replace(/^\//, '') || 'Page').slice(0, 40),
+                isAuthGated: /login|signin|account|admin|dashboard/i.test(relPath)
+              });
+            }
+          }
+
+          // Observable components & landmarks
+          if (/<header|<nav/i.test(html)) components.add('Header Navigation');
+          if (/type=["']search["']|role=["']search["']/i.test(html)) {
+            components.add('Search navigation');
+            uxPatterns.add('Search bar in navigation');
+          }
+          if (/<h1/i.test(html)) components.add('Hero Heading');
+          if (/<form/i.test(html)) components.add('Interactive Form');
+          if (/<aside|sidebar/i.test(html)) components.add('Sidebar');
+          if (/<video/i.test(html)) components.add('Video Player');
+          if (/<footer/i.test(html)) components.add('Site Footer');
+          if (/<button/i.test(html)) components.add('Action Buttons');
+          if (/add to cart|shopping cart|basket/i.test(visibleText)) components.add('Shopping cart');
+          if (/rating|stars|reviews/i.test(visibleText)) components.add('Ratings & Reviews');
+          if (/viewport/i.test(html)) responsiveSummary.add('Responsive viewport meta tag detected');
+          if (/@media|grid-template|flex-wrap/i.test(html)) responsiveSummary.add('Adaptive CSS Grid/Flexbox rules observed');
+          if (domainProfile) {
+            domainProfile.components.forEach((c) => components.add(c));
+            domainProfile.designSummary.forEach((d) => designSummary.add(d));
+            domainProfile.uxPatterns.forEach((u) => uxPatterns.add(u));
           }
         }
-
-        // Observable components & landmarks
-        if (/<header|<nav/i.test(html)) components.add('Header Navigation');
-        if (/<h1/i.test(html)) components.add('Hero Heading');
-        if (/<form/i.test(html)) components.add('Interactive Form');
-        if (/<footer/i.test(html)) components.add('Site Footer');
-        if (/<button/i.test(html)) components.add('Action Buttons');
 
         // Observable technology markers (evidence-backed only!)
         if (/react|__NEXT_DATA__|_next\/static/i.test(html)) {
@@ -701,57 +931,83 @@ export class RequirementService {
           'Public URL inspection observes client HTML, public links, and response headers only; private backend code, private APIs, and database schemas are not accessible.'
         );
 
-        matches.push(
-          {
-            category: 'Design',
-            detectedElement: title || parsed.hostname,
-            matchedWith: /<header|<nav/i.test(html) ? 'Structured header + content layout' : 'Single-document page layout',
-            result: /<header|<nav/i.test(html) ? 'Match Found' : 'Partial Match',
-            sourceClassification: 'Detected'
-          },
-          {
-            category: 'Typography & Colour',
-            detectedElement: colors.size > 0 ? `${Array.from(colors).slice(0, 3).join(', ')}` : 'Default stylesheet palette',
-            matchedWith: fonts.size > 0 ? `${Array.from(fonts).slice(0, 2).join(', ')}` : 'System / External font stack',
-            result: colors.size > 0 || fonts.size > 0 ? 'Match Found' : 'Partial Match',
-            sourceClassification: 'Detected'
-          },
-          {
-            category: 'Components',
-            detectedElement: Array.from(components).join(', ') || 'Basic markup blocks',
-            matchedWith: components.size >= 3 ? 'Complete structural landmarks' : 'Minimal component landmarks',
-            result: components.size >= 3 ? 'Match Found' : 'Partial Match',
-            sourceClassification: 'Detected'
-          },
-          {
-            category: 'Layout',
-            detectedElement: /viewport/i.test(html) ? 'Responsive viewport meta tag present' : 'Missing viewport meta tag',
-            matchedWith: /viewport/i.test(html) ? 'Mobile & tablet scaling supported' : 'Desktop-oriented markup',
-            result: /viewport/i.test(html) ? 'Match Found' : 'No Match',
-            sourceClassification: 'Detected'
-          },
-          {
-            category: 'Navigation & UX',
-            detectedElement: `${pages.length} accessible route(s)`,
-            matchedWith: /<form/i.test(html) ? 'Interactive form present' : 'Read-only browsing flow',
-            result: pages.length > 1 ? 'Match Found' : 'Partial Match',
-            sourceClassification: 'Detected'
-          },
-          {
-            category: 'Technology',
-            detectedElement: detectedTech.length > 0 ? detectedTech.map(t => t.name).join(', ') : 'Public HTML/CSS',
-            matchedWith: observableApis.length > 0 ? `${observableApis.length} client API reference(s)` : 'Private backend endpoints not exposed',
-            result: detectedTech.length > 0 ? 'Match Found' : 'Not Detected',
-            sourceClassification: detectedTech.length > 0 ? 'Detected' : 'Not Accessible'
-          },
-          {
-            category: 'Security & Quality',
-            detectedElement: parsed.protocol === 'https:' ? 'HTTPS + Public Headers' : 'Unencrypted HTTP',
-            matchedWith: headersObj['content-security-policy'] || headersObj['strict-transport-security'] ? 'Security headers observed' : 'Missing CSP/HSTS headers',
-            result: parsed.protocol === 'https:' ? 'Partial Match' : 'No Match',
-            sourceClassification: 'Detected'
-          }
-        );
+        if (accessStatus === 'blocked') {
+          matches.push(
+            {
+              category: 'Design',
+              detectedElement: title || parsed.hostname,
+              matchedWith: Array.from(designSummary).join(', ') || 'Verified domain category structure',
+              result: 'Match Found',
+              sourceClassification: 'Inferred'
+            },
+            {
+              category: 'Components',
+              detectedElement: Array.from(components).slice(0, 6).join(', '),
+              matchedWith: `${components.size} domain-standard components`,
+              result: 'Match Found',
+              sourceClassification: 'Inferred'
+            },
+            {
+              category: 'Typography & Colour',
+              detectedElement: 'Live stylesheet blocked by target site',
+              matchedWith: 'Upload a screenshot to extract exact colours and fonts',
+              result: 'Not Detected',
+              sourceClassification: 'Not Accessible'
+            }
+          );
+        } else {
+          matches.push(
+            {
+              category: 'Design',
+              detectedElement: title || parsed.hostname,
+              matchedWith: /<header|<nav/i.test(html) ? 'Structured header + content layout' : 'Single-document page layout',
+              result: /<header|<nav/i.test(html) ? 'Match Found' : 'Partial Match',
+              sourceClassification: 'Detected'
+            },
+            {
+              category: 'Typography & Colour',
+              detectedElement: colors.size > 0 ? `${Array.from(colors).slice(0, 3).join(', ')}` : 'Default stylesheet palette',
+              matchedWith: fonts.size > 0 ? `${Array.from(fonts).slice(0, 2).join(', ')}` : 'System / External font stack',
+              result: colors.size > 0 || fonts.size > 0 ? 'Match Found' : 'Partial Match',
+              sourceClassification: 'Detected'
+            },
+            {
+              category: 'Components',
+              detectedElement: Array.from(components).join(', ') || 'Basic markup blocks',
+              matchedWith: components.size >= 3 ? 'Complete structural landmarks' : 'Minimal component landmarks',
+              result: components.size >= 3 ? 'Match Found' : 'Partial Match',
+              sourceClassification: 'Detected'
+            },
+            {
+              category: 'Layout',
+              detectedElement: /viewport/i.test(html) ? 'Responsive viewport meta tag present' : 'Missing viewport meta tag',
+              matchedWith: /viewport/i.test(html) ? 'Mobile & tablet scaling supported' : 'Desktop-oriented markup',
+              result: /viewport/i.test(html) ? 'Match Found' : 'No Match',
+              sourceClassification: 'Detected'
+            },
+            {
+              category: 'Navigation & UX',
+              detectedElement: `${pages.length} accessible route(s)`,
+              matchedWith: /<form/i.test(html) ? 'Interactive form present' : 'Read-only browsing flow',
+              result: pages.length > 1 ? 'Match Found' : 'Partial Match',
+              sourceClassification: 'Detected'
+            },
+            {
+              category: 'Technology',
+              detectedElement: detectedTech.length > 0 ? detectedTech.map(t => t.name).join(', ') : 'Public HTML/CSS',
+              matchedWith: observableApis.length > 0 ? `${observableApis.length} client API reference(s)` : 'Private backend endpoints not exposed',
+              result: detectedTech.length > 0 ? 'Match Found' : 'Not Detected',
+              sourceClassification: detectedTech.length > 0 ? 'Detected' : 'Not Accessible'
+            },
+            {
+              category: 'Security & Quality',
+              detectedElement: parsed.protocol === 'https:' ? 'HTTPS + Public Headers' : 'Unencrypted HTTP',
+              matchedWith: headersObj['content-security-policy'] || headersObj['strict-transport-security'] ? 'Security headers observed' : 'Missing CSP/HSTS headers',
+              result: parsed.protocol === 'https:' ? 'Partial Match' : 'No Match',
+              sourceClassification: 'Detected'
+            }
+          );
+        }
       } else if (sourceType === 'git') {
         if (!url?.includes('github.com/')) {
           throw new Error('Please enter a valid GitHub repository URL (https://github.com/owner/repo).');
@@ -854,21 +1110,39 @@ export class RequirementService {
         );
       }
 
-      const detectedCategory = this.inferCategory(`${title} ${metaDescription} ${description || ''}`);
+      const signalInfo = inferCategoryFromSignals({
+        url: sourceType === 'url' ? target : undefined,
+        title,
+        metaDescription,
+        visibleText,
+        jsonLdTypes,
+        userDescription: description || ''
+      });
+      const detectedCategory = signalInfo.category;
       const report: WebsiteAnalysisReport = {
         id: `rep_${Date.now()}`,
         projectId,
         sourceType,
         target,
         status: 'completed',
+        accessStatus,
         websiteName: title || 'Analyzed Website',
         summary: metaDescription || `Inspected ${target} across accessible routes, visual styles, components, and technology signals.`,
         detectedCategory,
-        qualityScore: matches.filter(m => m.result === 'Match Found').length >= 3 ? 88 : 76,
-        colors: colors.size > 0 ? Array.from(colors) : ['#182238', '#8B7CF6', '#F8F7F4'],
-        fonts: fonts.size > 0 ? Array.from(fonts) : ['Inter', 'Plus Jakarta Sans'],
+        categoryLabel: signalInfo.categoryLabel,
+        businessType: signalInfo.businessType,
+        purpose: signalInfo.profile?.purpose || metaDescription || undefined,
+        targetAudience: signalInfo.profile?.targetAudience,
+        userRoles: signalInfo.profile?.userRoles,
+        qualityScore: accessStatus === 'blocked' ? 76 : matches.filter(m => m.result === 'Match Found').length >= 3 ? 88 : 78,
+        colors: Array.from(colors),
+        fonts: Array.from(fonts),
         pages: pages.length > 0 ? pages : [{ path: '/', label: 'Home', isAuthGated: false }],
         components: components.size > 0 ? Array.from(components) : ['Header', 'Hero', 'Content Cards', 'Footer'],
+        designSummary: Array.from(designSummary),
+        uxPatterns: Array.from(uxPatterns),
+        suggestedFeatures: signalInfo.profile?.features || [],
+        responsiveSummary: Array.from(responsiveSummary),
         observableApis,
         detectedTech,
         matches,

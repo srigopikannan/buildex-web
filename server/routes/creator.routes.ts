@@ -37,6 +37,7 @@ creatorRouter.post('/understand', async (req: Request, res: Response) => {
     designStyle,
     technicalRequirements,
     referenceUrl,
+    referenceMode = 'recreate',
     githubUrl,
     files = []
   } = req.body;
@@ -46,28 +47,54 @@ creatorRouter.post('/understand', async (req: Request, res: Response) => {
   }
 
   try {
+    // ALWAYS analyze a supplied Reference URL BEFORE running requirement understanding
+    // so the extracted category, components, and structure actively govern generation!
+    let referenceAnalysis: WebsiteAnalysisReport | undefined;
+    if (referenceUrl?.trim()) {
+      const analyzed = await reqService.analyzeReference({
+        projectId: projectId || 'draft',
+        sourceType: 'url',
+        url: referenceUrl.trim(),
+        description: description.trim() || undefined
+      });
+      if (analyzed.status === 'completed') {
+        referenceAnalysis = { ...analyzed, referenceMode };
+      }
+    }
+
     const understood = await reqService.understandIdea({
       userId,
       projectId,
       sourceType,
-      description: description.trim() || `Website inspired by ${referenceUrl || githubUrl || files[0]?.name || 'uploaded reference'}`,
-      websiteName,
-      category,
-      targetAudience,
-      purpose,
-      mainFeatures,
-      designStyle,
+      description:
+        description.trim() ||
+        (referenceAnalysis
+          ? `${referenceAnalysis.websiteName} (${referenceAnalysis.categoryLabel || referenceAnalysis.detectedCategory}): ${referenceAnalysis.purpose || referenceAnalysis.summary}`
+          : `Website inspired by ${referenceUrl || githubUrl || files[0]?.name || 'uploaded reference'}`),
+      websiteName: websiteName || (referenceMode === 'recreate' ? referenceAnalysis?.websiteName : undefined),
+      category: category || (referenceAnalysis && referenceAnalysis.detectedCategory !== 'Custom' ? referenceAnalysis.detectedCategory : undefined),
+      targetAudience: targetAudience || referenceAnalysis?.targetAudience,
+      purpose: purpose || referenceAnalysis?.purpose,
+      mainFeatures: mainFeatures?.length ? mainFeatures : referenceAnalysis?.suggestedFeatures,
+      designStyle: designStyle || (referenceAnalysis?.designSummary || []).join(', ') || undefined,
       technicalRequirements,
       referenceUrl,
+      referenceMode,
+      referenceAnalysis,
       githubUrl,
       files
     });
 
-    const customization = designIntel.recommendCustomization(understood.specification);
+    const customization = designIntel.recommendCustomization(
+      understood.specification,
+      referenceAnalysis?.colors?.length ? referenceAnalysis.colors : undefined
+    );
     const config: BuildexProjectConfig = {
       sourceType,
       rawDescription: description,
       referenceUrl,
+      referenceMode,
+      referenceAnalysis,
       githubUrl,
       specification: understood.specification,
       customization
@@ -149,11 +176,11 @@ creatorRouter.post('/validate-stack', (req: Request, res: Response) => {
 });
 
 creatorRouter.post('/validate-requirements', (req: Request, res: Response) => {
-  const { specification, customization } = req.body;
+  const { specification, customization, referenceAnalysis } = req.body;
   if (!specification || !customization) {
     return res.status(400).json({ error: 'specification and customization are required.' });
   }
-  const report = reqValidator.validateBeforeGeneration(specification, customization);
+  const report = reqValidator.validateBeforeGeneration(specification, customization, referenceAnalysis);
   res.json({ report });
 });
 
@@ -278,10 +305,16 @@ creatorRouter.post('/recreate/:projectId', async (req: Request, res: Response) =
     userId,
     projectId: project.id,
     sourceType: report.sourceType,
-    description: `${report.websiteName}: ${report.summary}. Components: ${report.components.join(', ')}`,
+    description: `${report.websiteName} (${report.categoryLabel || report.detectedCategory}): ${report.summary}. Components: ${report.components.join(', ')}`,
     websiteName: report.websiteName,
     category: report.detectedCategory,
-    referenceUrl: report.target
+    targetAudience: report.targetAudience,
+    purpose: report.purpose,
+    mainFeatures: report.suggestedFeatures,
+    designStyle: (report.designSummary || []).join(', ') || undefined,
+    referenceUrl: report.target,
+    referenceMode: report.referenceMode || 'recreate',
+    referenceAnalysis: report
   });
 
   const customization = designIntel.recommendCustomization(understood.specification, report.colors);
@@ -289,6 +322,8 @@ creatorRouter.post('/recreate/:projectId', async (req: Request, res: Response) =
     sourceType: report.sourceType,
     rawDescription: report.summary,
     referenceUrl: report.target,
+    referenceMode: report.referenceMode || 'recreate',
+    referenceAnalysis: report,
     specification: understood.specification,
     customization
   };

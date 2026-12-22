@@ -1,7 +1,9 @@
+import { buildReferenceConsistencyError } from '../../shared/reference-classifier.js';
 import type {
   BuildexCustomization,
   ProjectSpecification,
-  RequirementCoverageReport
+  RequirementCoverageReport,
+  WebsiteAnalysisReport
 } from '../../src/types/buildex.js';
 
 const FORBIDDEN_GENERIC_SAAS_PATTERNS = [
@@ -26,7 +28,8 @@ export class RequirementValidatorService {
 
   public validateBeforeGeneration(
     spec: ProjectSpecification,
-    customization: BuildexCustomization
+    customization: BuildexCustomization,
+    referenceAnalysis?: WebsiteAnalysisReport
   ): RequirementCoverageReport {
     const enabledPages = customization.pages.filter(p => p.enabled);
     const enabledPageKeys = enabledPages.map(p => `${p.name} ${p.slug}`.toLowerCase());
@@ -63,6 +66,10 @@ export class RequirementValidatorService {
     }
 
     const unrelatedLeakage: string[] = [];
+    const refMismatch = buildReferenceConsistencyError(referenceAnalysis, spec);
+    if (refMismatch) {
+      unrelatedLeakage.push(refMismatch);
+    }
     const rawRequestedStr = `${spec.websiteName} ${spec.purpose} ${(spec.expectedPages || []).join(' ')} ${(spec.mainFeatures || []).join(' ')}`.toLowerCase();
     if (
       spec.category !== 'SaaS' &&

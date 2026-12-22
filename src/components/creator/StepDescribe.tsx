@@ -21,7 +21,7 @@ import { Input, Textarea } from '../ui/Input';
 import { useAuth } from '../../context/AuthContext';
 import { isSupabaseConfigured } from '../../lib/supabase';
 import { SupabaseProjectService } from '../../services/supabaseProjects';
-import type { InputSourceType, UploadedInputFile, WebsiteCategory } from '../../types/buildex';
+import type { InputSourceType, ReferenceMode, UploadedInputFile, WebsiteCategory } from '../../types/buildex';
 
 export interface DescribeSubmitPayload {
   sourceType: InputSourceType;
@@ -34,6 +34,7 @@ export interface DescribeSubmitPayload {
   designStyle?: string;
   technicalRequirements?: string;
   referenceUrl?: string;
+  referenceMode?: ReferenceMode;
   githubUrl?: string;
   githubToken?: string;
   files: UploadedInputFile[];
@@ -47,6 +48,7 @@ interface StepDescribeProps {
   onUnderstand: (payload: DescribeSubmitPayload) => void;
   onManualCustomize: (payload: DescribeSubmitPayload) => void;
   onAnalyzeReference: (payload: DescribeSubmitPayload) => void;
+  onStartFresh?: () => void;
 }
 
 export const StepDescribe: React.FC<StepDescribeProps> = ({
@@ -56,21 +58,24 @@ export const StepDescribe: React.FC<StepDescribeProps> = ({
   error,
   onUnderstand,
   onManualCustomize,
-  onAnalyzeReference
+  onAnalyzeReference,
+  onStartFresh
 }) => {
   const [sourceType, setSourceType] = useState<InputSourceType>(
     initialMode === 'analyze' ? 'url' : initialMode === 'import' ? 'zip' : 'description'
   );
-  const [description, setDescription] = useState(initialProject?.description || '');
+  // New website mode (initialProject === null) MUST always start completely empty!
+  const [description, setDescription] = useState(initialProject?.id ? initialProject.description || '' : '');
   const [referenceUrl, setReferenceUrl] = useState('');
+  const [referenceMode, setReferenceMode] = useState<ReferenceMode>('recreate');
   const [githubUrl, setGithubUrl] = useState('');
   const [githubToken, setGithubToken] = useState('');
   const { user } = useAuth();
   const [files, setFiles] = useState<UploadedInputFile[]>([]);
 
   const [showOptional, setShowOptional] = useState(false);
-  const [websiteName, setWebsiteName] = useState(initialProject?.name || '');
-  const [category, setCategory] = useState<WebsiteCategory | ''>(initialProject?.category || '');
+  const [websiteName, setWebsiteName] = useState(initialProject?.id ? initialProject.name || '' : '');
+  const [category, setCategory] = useState<WebsiteCategory | ''>(initialProject?.id ? initialProject.category || '' : '');
   const [targetAudience, setTargetAudience] = useState('');
   const [purpose, setPurpose] = useState('');
   const [featuresText, setFeaturesText] = useState('');
@@ -79,15 +84,28 @@ export const StepDescribe: React.FC<StepDescribeProps> = ({
   const [localError, setLocalError] = useState<string | null>(null);
   const [isDragging, setIsDragging] = useState(false);
 
+  // Sync strictly when switching between explicit edit project IDs (or clearing to null for New Website)
+  const lastProjectIdRef = useRef<string | null>(initialProject?.id || null);
   React.useEffect(() => {
-    if (initialProject?.description && !description) {
-      setDescription(initialProject.description);
-    }
-    if (initialProject?.name && !websiteName) {
-      setWebsiteName(initialProject.name);
-    }
-    if (initialProject?.category && !category) {
-      setCategory(initialProject.category);
+    const nextId = initialProject?.id || null;
+    if (nextId === lastProjectIdRef.current) return;
+    lastProjectIdRef.current = nextId;
+    if (nextId && initialProject) {
+      setDescription(initialProject.description || '');
+      setWebsiteName(initialProject.name || '');
+      setCategory(initialProject.category || '');
+    } else {
+      setDescription('');
+      setWebsiteName('');
+      setCategory('');
+      setTargetAudience('');
+      setPurpose('');
+      setFeaturesText('');
+      setDesignStyle('');
+      setTechReq('');
+      setReferenceUrl('');
+      setGithubUrl('');
+      setFiles([]);
     }
   }, [initialProject?.id]);
 
@@ -173,6 +191,7 @@ export const StepDescribe: React.FC<StepDescribeProps> = ({
       designStyle: designStyle.trim() || undefined,
       technicalRequirements: techReq.trim() || undefined,
       referenceUrl: referenceUrl.trim() || undefined,
+      referenceMode: sourceType === 'url' ? referenceMode : undefined,
       githubUrl: githubUrl.trim() || undefined,
       githubToken: githubToken.trim() || undefined,
       files
@@ -236,26 +255,80 @@ export const StepDescribe: React.FC<StepDescribeProps> = ({
           </div>
         )}
 
+        {initialProject?.id && (
+          <div className="p-3 rounded-xl bg-[#F1EFFA] border border-[#8B7CF6]/30 flex flex-wrap items-center justify-between gap-2 text-xs">
+            <span className="text-[#182238]">
+              Continuing existing project: <strong>{initialProject.name}</strong>
+            </span>
+            {onStartFresh && (
+              <button
+                type="button"
+                onClick={onStartFresh}
+                className="px-2.5 py-1 rounded-lg bg-white border border-[#E8E7ED] text-[11px] font-semibold text-[#5B4BC4] hover:border-[#8B7CF6]"
+              >
+                Start New Website Instead
+              </button>
+            )}
+          </div>
+        )}
+
         {/* Main Prompt Surface */}
         <Textarea
           label="What kind of website or application do you want to create?"
           rows={4}
           value={description}
           onChange={(e) => setDescription(e.target.value)}
-          placeholder="Example: A modern boutique skincare ecommerce store with product filtering, cart drawer, warm minimal typography, and customer inquiry form..."
+          placeholder="Describe the website or application you want to create..."
         />
 
         {/* Source-Specific Inputs */}
         {sourceType === 'url' && (
-          <Input
-            label="Reference Website URL"
-            type="url"
-            leftIcon={<Globe className="w-4 h-4" />}
-            value={referenceUrl}
-            onChange={(e) => setReferenceUrl(e.target.value)}
-            placeholder="https://example.com"
-            hint="BUILDEX inspects publicly accessible markup, styles, routes, and layout without bypassing auth or paywalls."
-          />
+          <div className="space-y-3">
+            <Input
+              label="Reference Website URL"
+              type="url"
+              leftIcon={<Globe className="w-4 h-4" />}
+              value={referenceUrl}
+              onChange={(e) => setReferenceUrl(e.target.value)}
+              placeholder="https://example.com"
+              hint="BUILDEX securely inspects accessible public markup, metadata, category signals, and layout without bypassing authentication or paywalls."
+            />
+
+            {/* Reference Mode Selector (Mode A vs Mode B) */}
+            <div className="space-y-1.5">
+              <label className="block text-xs font-semibold text-[#182238]">Reference Website Mode</label>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <button
+                  type="button"
+                  onClick={() => setReferenceMode('recreate')}
+                  className={`p-3 rounded-xl border text-left transition ${
+                    referenceMode === 'recreate'
+                      ? 'bg-[#F1EFFA] border-[#8B7CF6] text-[#182238]'
+                      : 'bg-[#F8F7F4] border-[#E8E7ED] text-[#657087] hover:border-[#8B7CF6]/50'
+                  }`}
+                >
+                  <div className="text-xs font-bold">Mode A: Recreate Reference Design</div>
+                  <div className="text-[10px] mt-0.5 leading-snug opacity-85">
+                    Reproduce the overall visual structure, navigation, components, and equivalent functionality.
+                  </div>
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setReferenceMode('inspiration')}
+                  className={`p-3 rounded-xl border text-left transition ${
+                    referenceMode === 'inspiration'
+                      ? 'bg-[#F1EFFA] border-[#8B7CF6] text-[#182238]'
+                      : 'bg-[#F8F7F4] border-[#E8E7ED] text-[#657087] hover:border-[#8B7CF6]/50'
+                  }`}
+                >
+                  <div className="text-xs font-bold">Mode B: Use as Design Inspiration</div>
+                  <div className="text-[10px] mt-0.5 leading-snug opacity-85">
+                    Retain the reference category and visual direction with original branding and layout polish.
+                  </div>
+                </button>
+              </div>
+            </div>
+          </div>
         )}
 
         {sourceType === 'git' && (

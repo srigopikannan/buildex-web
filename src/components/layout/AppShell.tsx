@@ -39,7 +39,10 @@ export type AppRoute =
 
 interface AppShellProps {
   activeRoute: AppRoute;
-  onNavigate: (route: AppRoute, opts?: { signedOut?: boolean }) => void;
+  onNavigate: (
+    route: AppRoute,
+    opts?: { creatorMode?: 'describe' | 'import' | 'analyze'; editProjectId?: string | null; signedOut?: boolean }
+  ) => void;
   children: React.ReactNode;
 }
 
@@ -74,7 +77,7 @@ export const AppShell: React.FC<AppShellProps> = ({ activeRoute, onNavigate, chi
     if (!newName.trim()) return;
     setCreating(true);
     try {
-      await createProject({
+      const created = await createProject({
         name: newName.trim(),
         description: newDesc.trim(),
         category: newCat,
@@ -84,7 +87,7 @@ export const AppShell: React.FC<AppShellProps> = ({ activeRoute, onNavigate, chi
       setNewName('');
       setNewDesc('');
       setNewModalOpen(false);
-      onNavigate('creator');
+      onNavigate('creator', { editProjectId: created.id });
     } finally {
       setCreating(false);
     }

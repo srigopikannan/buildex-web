@@ -8,6 +8,10 @@ import { buildexTelemetry } from '../services/ws';
 import { useProject } from '../context/ProjectContext';
 import { useToast } from '../context/ToastContext';
 import { getRecommendedCustomization, mapExpectedPagesToItems, normalizeCustomization } from '../styles/tokens';
+import {
+  buildReferenceConsistencyError,
+  createClientFallbackReferenceAnalysis
+} from '../../shared/reference-classifier';
 import { PageTransition } from '../components/ui/MotionPrimitives';
 import { StepDescribe, DescribeSubmitPayload } from '../components/creator/StepDescribe';
 import { AnalyzeResultsPanel } from '../components/creator/AnalyzeResultsPanel';
@@ -18,7 +22,14 @@ import { StepGenerate } from '../components/creator/StepGenerate';
 import { StepResults } from '../components/creator/StepResults';
 import { WorkflowTestingModal } from '../components/workspace/WorkflowTestingModal';
 import type { AppRoute } from '../components/layout/AppShell';
-import type { BuildexCustomization, BuildexProjectConfig, QualityCheckResult, WebsiteAnalysisReport } from '../types/buildex';
+import type {
+  BuildexCustomization,
+  BuildexProjectConfig,
+  Project,
+  QualityCheckResult,
+  ReferenceMode,
+  WebsiteAnalysisReport
+} from '../types/buildex';
 
 type CreatorStage = 'describe' | 'analyze-results' | 'understand' | 'customize' | 'review' | 'generate' | 'results';
 
@@ -34,20 +45,26 @@ const WORKFLOW_STEPS: Array<{ id: CreatorStage; label: string }> = [
 export const WebsiteCreatorPage: React.FC<{
   initialMode?: 'describe' | 'import' | 'analyze';
   freshStart?: boolean;
-  onNavigate: (route: AppRoute) => void;
-}> = ({ initialMode = 'describe', freshStart = false, onNavigate }) => {
+  editingProjectId?: string | null;
+  onNavigate: (route: AppRoute, opts?: { creatorMode?: 'describe' | 'import' | 'analyze'; editProjectId?: string | null }) => void;
+}> = ({ initialMode = 'describe', freshStart = true, editingProjectId = null, onNavigate }) => {
   const { user } = useAuth();
-  const { activeProject, files, refreshProjects, refreshFiles, selectProject, syncProjectConfig } = useProject();
+  const { projects, activeProject, files, refreshProjects, refreshFiles, selectProject, syncProjectConfig } = useProject();
   const { notify } = useToast();
 
   const [stage, setStage] = useState<CreatorStage>('describe');
   const [workingProjectId, setWorkingProjectId] = useState<string | null>(null);
+  const [explicitEditProject, setExplicitEditProject] = useState<Project | null>(null);
   const [config, setConfig] = useState<BuildexProjectConfig | null>(null);
   const [providerUsed, setProviderUsed] = useState<string>('');
   const [analysisReport, setAnalysisReport] = useState<WebsiteAnalysisReport | null>(null);
+  const [referenceMode, setReferenceMode] = useState<ReferenceMode>('recreate');
+  const [lastAnalyzePayload, setLastAnalyzePayload] = useState<DescribeSubmitPayload | null>(null);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [customizeInitialTab, setCustomizeInitialTab] = useState<CategoryTabId>('pages');
+  const reqSeqRef = useRef(0);
+  const hydratedModeRef = useRef<string | null>(null);
 
   // Undo / Redo & Non-blocking Auto-Save state for Customization Studio
   const [undoStack, setUndoStack] = useState<BuildexCustomization[]>([]);
@@ -71,33 +88,80 @@ export const WebsiteCreatorPage: React.FC<{
   const [testingOpen, setTestingOpen] = useState(false);
   const [requestedPreviewRoute, setRequestedPreviewRoute] = useState<string | null>(null);
 
-  // Hydrate existing project config only when opening an existing project directly
+  // Hydrate an existing project ONLY when the user explicitly chose Continue Editing / Edit Website.
+  // Workspace dropdown selection (activeProject) MUST NOT auto-populate a New Website!
+  // hydratedModeRef ensures background refreshProjects / syncProjectConfig updates never wipe
+  // an active new-website session or bounce an edited project back to 'customize' mid-auto-save.
   useEffect(() => {
-    if (freshStart) return;
-    if (!activeProject || activeProject.id === workingProjectId) return;
+    if (freshStart || !editingProjectId) {
+      if (hydratedModeRef.current === '__fresh__') return;
+      hydratedModeRef.current = '__fresh__';
+      reqSeqRef.current += 1;
+      setWorkingProjectId(null);
+      setExplicitEditProject(null);
+      setConfig(null);
+      setAnalysisReport(null);
+      setError(null);
+      setUndoStack([]);
+      setRedoStack([]);
+      setSaveStatus('idle');
+      setStage('describe');
+      return;
+    }
+
+    if (hydratedModeRef.current === editingProjectId) return;
+
+    const match = projects.find((p) => p.id === editingProjectId) || (activeProject?.id === editingProjectId ? activeProject : null);
+    if (!match) return;
+
+    reqSeqRef.current += 1;
+    const seq = reqSeqRef.current;
+    if (seq !== reqSeqRef.current) return;
+    hydratedModeRef.current = editingProjectId;
+
+    setExplicitEditProject(match);
+    setWorkingProjectId(match.id);
+    setAnalysisReport(null);
+    setError(null);
+
     try {
-      const parsed = JSON.parse(activeProject.config_json || '{}');
+      const parsed = JSON.parse(match.config_json || '{}');
       if (parsed?.specification && parsed?.customization) {
         const normalized: BuildexProjectConfig = {
           ...parsed,
           customization: normalizeCustomization(parsed.customization, parsed.specification)
         };
-        setWorkingProjectId(activeProject.id);
         setConfig(normalized);
         lastSavedJsonRef.current = JSON.stringify(normalized);
         setUndoStack([]);
         setRedoStack([]);
         setSaveStatus('saved');
         setStage('customize');
-      } else if (activeProject.description) {
-        // Draft project without full config yet: preserve description & ID in Step 1 Describe
-        setWorkingProjectId(activeProject.id);
+      } else {
+        setConfig(null);
         setStage('describe');
       }
     } catch {
-      // ignore empty config
+      setConfig(null);
+      setStage('describe');
     }
-  }, [activeProject?.id, workingProjectId, freshStart]);
+  }, [editingProjectId, freshStart, projects, activeProject]);
+
+  const handleStartFresh = () => {
+    reqSeqRef.current += 1;
+    hydratedModeRef.current = '__fresh__';
+    setWorkingProjectId(null);
+    setExplicitEditProject(null);
+    setConfig(null);
+    setAnalysisReport(null);
+    setLastAnalyzePayload(null);
+    setError(null);
+    setUndoStack([]);
+    setRedoStack([]);
+    setSaveStatus('idle');
+    setStage('describe');
+    onNavigate('creator', { creatorMode: 'describe', editProjectId: null });
+  };
 
   // Non-blocking background auto-save whenever config changes in Customize / Understand
   useEffect(() => {
@@ -203,11 +267,14 @@ export const WebsiteCreatorPage: React.FC<{
   }, [workingProjectId, stage]);
 
   const handleUnderstand = async (payload: DescribeSubmitPayload) => {
+    const seq = ++reqSeqRef.current;
     setLoading(true);
     setError(null);
+    if (payload.referenceMode) setReferenceMode(payload.referenceMode);
     try {
+      // For a new website, NEVER pass workingProjectId from a previously active project!
       const res = await BuildexApi.understandIdea({
-        projectId: !freshStart && workingProjectId ? workingProjectId : undefined,
+        projectId: !freshStart && explicitEditProject ? explicitEditProject.id : undefined,
         sourceType: payload.sourceType,
         description: payload.description,
         websiteName: payload.websiteName,
@@ -218,9 +285,11 @@ export const WebsiteCreatorPage: React.FC<{
         designStyle: payload.designStyle,
         technicalRequirements: payload.technicalRequirements,
         referenceUrl: payload.referenceUrl,
+        referenceMode: payload.referenceMode || referenceMode,
         githubUrl: payload.githubUrl,
         files: payload.files
-      });
+      } as any);
+      if (seq !== reqSeqRef.current) return;
       let targetId = res.project.id;
       if (isSupabaseConfigured && user && !res.project.id.match(/^[0-9a-f]{8}-[0-9a-f]{4}-/i)) {
         const sbProj = await SupabaseProjectService.createProject({
@@ -229,7 +298,7 @@ export const WebsiteCreatorPage: React.FC<{
           description: res.config.specification.purpose || payload.description,
           category: res.config.specification.category,
           source_type: payload.sourceType,
-          source_input: payload.description,
+          source_input: payload.referenceUrl || payload.description,
           config: res.config,
           status: 'analyzed'
         });
@@ -237,6 +306,7 @@ export const WebsiteCreatorPage: React.FC<{
       } else if (isSupabaseConfigured) {
         await SupabaseProjectService.saveFullConfig(targetId, res.config);
       }
+      if (seq !== reqSeqRef.current) return;
       setWorkingProjectId(targetId);
       setConfig(res.config);
       lastSavedJsonRef.current = JSON.stringify(res.config);
@@ -247,18 +317,21 @@ export const WebsiteCreatorPage: React.FC<{
       setStage('understand');
       await refreshProjects(targetId);
     } catch (err: any) {
+      if (seq !== reqSeqRef.current) return;
       setError(err.message);
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current) setLoading(false);
     }
   };
 
   const handleManualCustomize = async (payload: DescribeSubmitPayload) => {
+    const seq = ++reqSeqRef.current;
     setLoading(true);
     setError(null);
+    if (payload.referenceMode) setReferenceMode(payload.referenceMode);
     try {
       const res = await BuildexApi.understandIdea({
-        projectId: !freshStart && workingProjectId ? workingProjectId : undefined,
+        projectId: !freshStart && explicitEditProject ? explicitEditProject.id : undefined,
         sourceType: payload.sourceType,
         description: payload.description,
         websiteName: payload.websiteName,
@@ -269,9 +342,11 @@ export const WebsiteCreatorPage: React.FC<{
         designStyle: payload.designStyle,
         technicalRequirements: payload.technicalRequirements,
         referenceUrl: payload.referenceUrl,
+        referenceMode: payload.referenceMode || referenceMode,
         githubUrl: payload.githubUrl,
         files: payload.files
-      });
+      } as any);
+      if (seq !== reqSeqRef.current) return;
       setWorkingProjectId(res.project.id);
       setConfig(res.config);
       lastSavedJsonRef.current = JSON.stringify(res.config);
@@ -281,15 +356,20 @@ export const WebsiteCreatorPage: React.FC<{
       setStage('customize');
       await refreshProjects(res.project.id);
     } catch (err: any) {
+      if (seq !== reqSeqRef.current) return;
       setError(err.message);
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current) setLoading(false);
     }
   };
 
   const handleAnalyzeReference = async (payload: DescribeSubmitPayload) => {
+    const seq = ++reqSeqRef.current;
     setLoading(true);
     setError(null);
+    setLastAnalyzePayload(payload);
+    const chosenMode = payload.referenceMode || referenceMode;
+    setReferenceMode(chosenMode);
     try {
       const res = await BuildexApi.analyzeReference({
         sourceType: payload.sourceType,
@@ -298,32 +378,90 @@ export const WebsiteCreatorPage: React.FC<{
         description: payload.description,
         files: payload.files
       });
+      if (seq !== reqSeqRef.current) return;
+      const reportWithMode: WebsiteAnalysisReport = { ...res.report, referenceMode: chosenMode };
       setWorkingProjectId(res.project.id);
-      setAnalysisReport(res.report);
+      setAnalysisReport(reportWithMode);
       setStage('analyze-results');
       await refreshProjects(res.project.id);
     } catch (err: any) {
-      setError(err.message);
+      if (seq !== reqSeqRef.current) return;
+      if (payload.sourceType === 'url' && payload.referenceUrl) {
+        const fallback = createClientFallbackReferenceAnalysis({
+          url: payload.referenceUrl,
+          description: payload.description,
+          referenceMode: chosenMode,
+          errorMessage: err.message
+        });
+        setAnalysisReport(fallback);
+        setStage('analyze-results');
+      } else {
+        setError(err.message);
+      }
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current) setLoading(false);
     }
   };
 
-  const handleRecreateFromAnalysis = async () => {
-    if (!workingProjectId) return;
+  const handleRecreateFromAnalysis = async (nextStage: 'understand' | 'customize' = 'customize') => {
+    if (!analysisReport) return;
+    const seq = ++reqSeqRef.current;
     setLoading(true);
     try {
-      const res = await BuildexApi.recreateFromAnalysis(workingProjectId);
-      setConfig(res.config);
-      lastSavedJsonRef.current = JSON.stringify(res.config);
-      setUndoStack([]);
-      setRedoStack([]);
-      setSaveStatus('saved');
-      setStage('customize');
+      if (workingProjectId) {
+        const res = await BuildexApi.recreateFromAnalysis(workingProjectId);
+        if (seq !== reqSeqRef.current) return;
+        const enrichedConfig: BuildexProjectConfig = {
+          ...res.config,
+          referenceMode,
+          referenceAnalysis: { ...analysisReport, referenceMode }
+        };
+        setConfig(enrichedConfig);
+        lastSavedJsonRef.current = JSON.stringify(enrichedConfig);
+        setUndoStack([]);
+        setRedoStack([]);
+        setSaveStatus('saved');
+        setStage(nextStage);
+        return;
+      }
+      // Fallback when offline/client-only fallback report is confirmed
+      const specFromRef = {
+        websiteName:
+          referenceMode === 'inspiration'
+            ? `${analysisReport.websiteName.replace(/\s*Reference$/i, '')} Studio`
+            : analysisReport.websiteName.replace(/\s*Reference$/i, ''),
+        category: analysisReport.detectedCategory,
+        purpose: analysisReport.purpose || analysisReport.summary,
+        targetAudience: analysisReport.targetAudience || 'Web visitors',
+        userRoles: analysisReport.userRoles || ['Visitor', 'Member'],
+        mainFeatures: analysisReport.suggestedFeatures || analysisReport.components.slice(0, 6),
+        expectedPages: analysisReport.pages.map((p) => p.label),
+        designDirection: (analysisReport.designSummary || []).join(', ') || 'Matched reference structure',
+        uiComponents: analysisReport.components,
+        navigationStructure: analysisReport.detectedCategory === 'Social' ? 'Sidebar + search header' : 'Top search & navigation bar',
+        interactions: analysisReport.uxPatterns || [],
+        backendRequirements: 'Supabase REST / Auth',
+        databaseRequirements: 'Supabase PostgreSQL',
+        authenticationRequirements: 'Optional email/password login',
+        technicalPreferences: 'React + TypeScript + Tailwind CSS',
+        clarifications: []
+      };
+      const cust = normalizeCustomization(getRecommendedCustomization(specFromRef.category, specFromRef), specFromRef);
+      const localCfg: BuildexProjectConfig = {
+        sourceType: 'url',
+        rawDescription: lastAnalyzePayload?.description || specFromRef.purpose,
+        referenceUrl: analysisReport.target,
+        referenceMode,
+        referenceAnalysis: { ...analysisReport, referenceMode },
+        specification: specFromRef,
+        customization: cust
+      };
+      setConfig(localCfg);
+      setStage(nextStage);
     } catch (err: any) {
       notify(err.message, 'error');
     } finally {
-      setLoading(false);
+      if (seq === reqSeqRef.current) setLoading(false);
     }
   };
 
@@ -386,6 +524,13 @@ export const WebsiteCreatorPage: React.FC<{
 
   const handleGenerate = async () => {
     if (!workingProjectId || !config) return;
+    const consistencyErr = buildReferenceConsistencyError(config.referenceAnalysis, config.specification);
+    if (consistencyErr) {
+      setGenStatus('failed');
+      setGenError(consistencyErr);
+      notify(consistencyErr, 'error');
+      return;
+    }
     setStage('generate');
     setGenStatus('running');
     setGenProgress(10);
@@ -469,20 +614,26 @@ export const WebsiteCreatorPage: React.FC<{
       {stage === 'describe' && (
         <StepDescribe
           initialMode={initialMode}
-          initialProject={!freshStart && activeProject ? activeProject : null}
+          initialProject={!freshStart && explicitEditProject ? explicitEditProject : null}
           loading={loading}
           error={error}
           onUnderstand={handleUnderstand}
           onManualCustomize={handleManualCustomize}
           onAnalyzeReference={handleAnalyzeReference}
+          onStartFresh={handleStartFresh}
         />
       )}
 
       {stage === 'analyze-results' && analysisReport && (
         <AnalyzeResultsPanel
           report={analysisReport}
+          referenceMode={referenceMode}
           loading={loading}
-          onRecreate={handleRecreateFromAnalysis}
+          onChangeMode={setReferenceMode}
+          onConfirmAnalysis={() => handleRecreateFromAnalysis('understand')}
+          onEditRequirements={() => handleRecreateFromAnalysis('understand')}
+          onReanalyse={() => lastAnalyzePayload && handleAnalyzeReference(lastAnalyzePayload)}
+          onRecreate={() => handleRecreateFromAnalysis('customize')}
           onBack={() => setStage('describe')}
         />
       )}

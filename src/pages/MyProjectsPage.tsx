@@ -36,7 +36,10 @@ import type { AppRoute } from '../components/layout/AppShell';
 import type { Project, ProjectFile, WebsiteCategory } from '../types/buildex';
 
 interface MyProjectsPageProps {
-  onNavigate: (route: AppRoute) => void;
+  onNavigate: (
+    route: AppRoute,
+    opts?: { creatorMode?: 'describe' | 'import' | 'analyze'; editProjectId?: string | null }
+  ) => void;
 }
 
 export const MyProjectsPage: React.FC<MyProjectsPageProps> = ({ onNavigate }) => {
@@ -451,7 +454,7 @@ export const MyProjectsPage: React.FC<MyProjectsPageProps> = ({ onNavigate }) =>
                           className="flex-1"
                           onClick={async () => {
                             await selectProject(project.id);
-                            onNavigate('creator');
+                            onNavigate('creator', { editProjectId: project.id });
                           }}
                           leftIcon={<Wand2 className="w-3.5 h-3.5" />}
                         >
@@ -622,7 +625,7 @@ export const MyProjectsPage: React.FC<MyProjectsPageProps> = ({ onNavigate }) =>
                     const id = previewProject.id;
                     setPreviewProject(null);
                     await selectProject(id);
-                    onNavigate('creator');
+                    onNavigate('creator', { editProjectId: id });
                   }}
                   leftIcon={<Wand2 className="w-4 h-4" />}
                 >

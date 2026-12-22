@@ -255,6 +255,7 @@ export const BuildexApi = {
     designStyle?: string;
     technicalRequirements?: string;
     referenceUrl?: string;
+    referenceMode?: 'recreate' | 'inspiration';
     githubUrl?: string;
     files?: UploadedInputFile[];
   }) =>
@@ -272,10 +273,10 @@ export const BuildexApi = {
       method: 'POST',
       body: JSON.stringify({ techStack, colours })
     }),
-  validateRequirements: (specification: any, customization: any) =>
+  validateRequirements: (specification: any, customization: any, referenceAnalysis?: any) =>
     requestJson<{ report: any }>(`${API}/creator/validate-requirements`, {
       method: 'POST',
-      body: JSON.stringify({ specification, customization })
+      body: JSON.stringify({ specification, customization, referenceAnalysis })
     }),
   saveCreatorConfig: (projectId: string, config: BuildexProjectConfig) =>
     requestJson<{ project: Project }>(`${API}/creator/save-config/${projectId}`, {
