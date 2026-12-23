@@ -332,9 +332,10 @@ export const WebsiteCreatorPage: React.FC<{
         files: payload.files
       } as any);
       if (seq !== reqSeqRef.current) return;
+      const existingSupabaseId = !freshStart && explicitEditProject && isUuid(explicitEditProject.id) ? explicitEditProject.id : null;
       const targetId =
         (await persistProjectToSupabase(
-          res.project.id,
+          existingSupabaseId || res.project.id,
           res.config,
           payload.sourceType,
           payload.referenceUrl || payload.description,
@@ -381,9 +382,10 @@ export const WebsiteCreatorPage: React.FC<{
         files: payload.files
       } as any);
       if (seq !== reqSeqRef.current) return;
+      const existingSupabaseId = !freshStart && explicitEditProject && isUuid(explicitEditProject.id) ? explicitEditProject.id : null;
       const targetId =
         (await persistProjectToSupabase(
-          res.project.id,
+          existingSupabaseId || res.project.id,
           res.config,
           payload.sourceType,
           payload.referenceUrl || payload.description,
@@ -419,6 +421,7 @@ export const WebsiteCreatorPage: React.FC<{
         url: payload.referenceUrl || payload.githubUrl,
         githubToken: payload.githubToken,
         description: payload.description,
+        referenceMode: chosenMode,
         files: payload.files
       });
       if (seq !== reqSeqRef.current) return;
@@ -453,7 +456,7 @@ export const WebsiteCreatorPage: React.FC<{
       let nextConfig: BuildexProjectConfig;
       let existingId: string | null = workingProjectId;
       if (workingProjectId && !isUuid(workingProjectId)) {
-        const res = await BuildexApi.recreateFromAnalysis(workingProjectId);
+        const res = await BuildexApi.recreateFromAnalysis(workingProjectId, referenceMode);
         if (seq !== reqSeqRef.current) return;
         nextConfig = {
           ...res.config,

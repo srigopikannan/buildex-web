@@ -1,5 +1,6 @@
 import { Router, Request, Response } from 'express';
 import { requireAuthenticatedUser } from '../middleware/auth.middleware.js';
+import { runInTransaction } from '../db/client.js';
 import { ProjectRepo } from '../db/repositories/project.repo.js';
 import { AnalysisRepo } from '../db/repositories/analysis.repo.js';
 import { BUILDEX_CORE_CAPABILITIES } from '../services/orchestrator.service.js';
@@ -48,24 +49,28 @@ creatorRouter.post('/understand', async (req: Request, res: Response) => {
   }
 
   try {
-    // ALWAYS analyze a supplied Reference URL BEFORE running requirement understanding
-    // so the extracted category, components, and structure actively govern generation!
+    const existingProject = projectId ? ProjectRepo.getOwned(projectId, userId) : undefined;
+
+    // 1. Pre-flight inspect Reference URL WITHOUT writing child DB rows before parent project exists.
+    //    (Previously passing `'draft'` or an unsynced Supabase UUID violated analysis_reports.project_id -> projects.id.)
+    let rawAnalyzedReport: WebsiteAnalysisReport | undefined;
     let referenceAnalysis: WebsiteAnalysisReport | undefined;
     if (referenceUrl?.trim()) {
-      const analyzed = await reqService.analyzeReference({
-        projectId: projectId || 'draft',
+      rawAnalyzedReport = await reqService.analyzeReference({
+        projectId: existingProject?.id,
         sourceType: 'url',
         url: referenceUrl.trim(),
-        description: description.trim() || undefined
+        description: description.trim() || undefined,
+        persist: false
       });
-      if (analyzed.status === 'completed') {
-        referenceAnalysis = { ...analyzed, referenceMode };
+      if (rawAnalyzedReport.status === 'completed') {
+        referenceAnalysis = { ...rawAnalyzedReport, referenceMode };
       }
     }
 
     const understood = await reqService.understandIdea({
       userId,
-      projectId,
+      projectId: existingProject?.id,
       sourceType,
       description:
         description.trim() ||
@@ -102,32 +107,63 @@ creatorRouter.post('/understand', async (req: Request, res: Response) => {
       customization
     };
 
-    let project = projectId ? ProjectRepo.getOwned(projectId, userId) : undefined;
-    if (project) {
-      project = ProjectRepo.update(project.id, userId, {
-        name: understood.specification.websiteName,
-        description: understood.specification.purpose,
-        category: understood.specification.category,
-        status: 'configured',
-        source_type: sourceType,
-        source_input: referenceUrl || githubUrl || description.slice(0, 120),
-        config_json: JSON.stringify(config)
-      })!;
-    } else {
-      project = ProjectRepo.create({
-        userId,
-        name: understood.specification.websiteName,
-        description: understood.specification.purpose,
-        category: understood.specification.category,
-        status: 'configured',
-        source_type: sourceType,
-        source_input: referenceUrl || githubUrl || description.slice(0, 120),
-        config
-      });
-    }
+    // 2. Atomically create/update parent `projects` row FIRST, then persist `analysis_reports` child row.
+    const createdNewProject = !existingProject;
+    let project = runInTransaction(() => {
+      const parent = existingProject
+        ? ProjectRepo.update(existingProject.id, userId, {
+            name: understood.specification.websiteName,
+            description: understood.specification.purpose,
+            category: understood.specification.category,
+            status: 'configured',
+            source_type: sourceType,
+            source_input: referenceUrl || githubUrl || description.slice(0, 120),
+            config_json: JSON.stringify(config)
+          })!
+        : ProjectRepo.create({
+            userId,
+            name: understood.specification.websiteName,
+            description: understood.specification.purpose,
+            category: understood.specification.category,
+            status: 'configured',
+            source_type: sourceType,
+            source_input: referenceUrl || githubUrl || description.slice(0, 120),
+            config
+          });
 
+      if (rawAnalyzedReport) {
+        const persistedReport: WebsiteAnalysisReport = {
+          ...rawAnalyzedReport,
+          projectId: parent.id,
+          ...(rawAnalyzedReport.status === 'completed' ? { referenceMode } : {})
+        };
+        AnalysisRepo.saveReport({
+          projectId: parent.id,
+          sourceType: 'url',
+          target: persistedReport.target,
+          status: persistedReport.status,
+          errorMessage: persistedReport.errorMessage,
+          report: persistedReport
+        });
+        if (config.referenceAnalysis) {
+          config.referenceAnalysis = persistedReport;
+          ProjectRepo.update(parent.id, userId, { config_json: JSON.stringify(config) });
+        }
+      }
+
+      return ProjectRepo.getOwned(parent.id, userId)!;
+    });
+
+    // 3. Persist uploaded assets/code files ONLY after parent `projects` row exists; roll back brand-new parent on failure.
     if (files.length > 0) {
-      await reqService.saveUploadedFiles(project.id, files);
+      try {
+        await reqService.saveUploadedFiles(project.id, files);
+      } catch (uploadErr) {
+        if (createdNewProject) {
+          ProjectRepo.delete(project.id, userId);
+        }
+        throw uploadErr;
+      }
     }
 
     res.json({
@@ -266,7 +302,7 @@ creatorRouter.get('/status/:projectId', (req: Request, res: Response) => {
 
 creatorRouter.post('/analyze-reference', async (req: Request, res: Response) => {
   const userId = resolveAuthId(req);
-  const { projectId, sourceType = 'url', url, githubToken, description, files = [] } = req.body;
+  const { projectId, sourceType = 'url', url, githubToken, description, referenceMode, files = [] } = req.body;
 
   if (sourceType === 'url' && !url?.trim()) {
     return res.status(400).json({ error: 'Please enter a valid website URL.' });
@@ -293,17 +329,18 @@ creatorRouter.post('/analyze-reference', async (req: Request, res: Response) => 
     description,
     files
   });
+  const finalReport: WebsiteAnalysisReport = referenceMode ? { ...report, referenceMode } : report;
 
-  if (report.status === 'completed') {
+  if (finalReport.status === 'completed') {
     project = ProjectRepo.update(project.id, userId, {
-      name: report.websiteName.slice(0, 56),
-      description: report.summary.slice(0, 260),
-      category: report.detectedCategory,
+      name: finalReport.websiteName.slice(0, 56),
+      description: finalReport.summary.slice(0, 260),
+      category: finalReport.detectedCategory,
       status: 'analyzed'
     })!;
   }
 
-  res.json({ project, report });
+  res.json({ project, report: finalReport });
 });
 
 creatorRouter.get('/analysis/:projectId', (req: Request, res: Response) => {
@@ -326,6 +363,7 @@ creatorRouter.post('/recreate/:projectId', async (req: Request, res: Response) =
     return res.status(400).json({ error: 'Completed analysis report required before recreating.' });
   }
 
+  const chosenMode = req.body?.referenceMode === 'inspiration' ? 'inspiration' : req.body?.referenceMode === 'recreate' ? 'recreate' : (report.referenceMode || 'recreate');
   const understood = await reqService.understandIdea({
     userId,
     projectId: project.id,
@@ -338,18 +376,18 @@ creatorRouter.post('/recreate/:projectId', async (req: Request, res: Response) =
     mainFeatures: report.suggestedFeatures,
     designStyle: (report.designSummary || []).join(', ') || undefined,
     referenceUrl: report.target,
-    referenceMode: report.referenceMode || 'recreate',
-    referenceAnalysis: report
+    referenceMode: chosenMode,
+    referenceAnalysis: { ...report, referenceMode: chosenMode }
   });
 
   const customization = designIntel.recommendCustomization(understood.specification, report.colors);
-  const pagePlan = generateCategoryPagePlan(understood.specification, report);
+  const pagePlan = generateCategoryPagePlan(understood.specification, { ...report, referenceMode: chosenMode });
   const config: BuildexProjectConfig = {
     sourceType: report.sourceType,
     rawDescription: report.summary,
     referenceUrl: report.target,
-    referenceMode: report.referenceMode || 'recreate',
-    referenceAnalysis: report,
+    referenceMode: chosenMode,
+    referenceAnalysis: { ...report, referenceMode: chosenMode },
     pagePlan,
     specification: understood.specification,
     customization

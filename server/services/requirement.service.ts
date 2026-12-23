@@ -450,8 +450,14 @@ export class RequirementService {
   }
 
   public async saveUploadedFiles(projectId: string, files: UploadedInputFile[] = []) {
+    if (files.length === 0) {
+      return { savedAssets: [], extractedCodeFiles: [] };
+    }
+    if (!projectId || !ProjectRepo.getByIdUnsafe(projectId)) {
+      throw new Error(`Cannot save uploaded assets because parent project "${projectId}" does not exist.`);
+    }
     const dir = path.join(UPLOADS_DIR, projectId);
-    if (files.length > 0 && !fs.existsSync(dir)) {
+    if (!fs.existsSync(dir)) {
       fs.mkdirSync(dir, { recursive: true });
     }
 
@@ -737,18 +743,24 @@ export class RequirementService {
   }
 
   public async analyzeReference(params: {
-    projectId: string;
+    projectId?: string;
     sourceType: InputSourceType;
     url?: string;
     githubToken?: string;
     description?: string;
     files?: UploadedInputFile[];
+    persist?: boolean;
   }): Promise<WebsiteAnalysisReport> {
-    const { projectId, sourceType, url, githubToken, description, files = [] } = params;
+    const { projectId, sourceType, url, githubToken, description, files = [], persist = true } = params;
+    const effectiveProjectId = projectId || '';
+
+    if (persist && (!effectiveProjectId || !ProjectRepo.getByIdUnsafe(effectiveProjectId))) {
+      throw new Error(`Cannot persist reference analysis because parent project "${effectiveProjectId}" does not exist.`);
+    }
 
     this.orchestrator.emit({
       type: 'stage_update',
-      projectId,
+      projectId: effectiveProjectId || 'preview',
       capability: 'Requirement Understanding',
       progress: 20,
       message: `Inspecting ${sourceType} reference input...`,
@@ -756,7 +768,9 @@ export class RequirementService {
     });
 
     try {
-      const { savedAssets, extractedCodeFiles } = await this.saveUploadedFiles(projectId, files);
+      const { savedAssets, extractedCodeFiles } = persist
+        ? await this.saveUploadedFiles(effectiveProjectId, files)
+        : { savedAssets: [] as Array<{ filename: string; originalName: string; mimeType: string; size: number; kind: string; url: string }>, extractedCodeFiles: [] as Array<{ path: string; content: string }> };
 
       let target = url || description?.slice(0, 80) || files[0]?.name || 'Reference Input';
       let html = '';
@@ -1109,7 +1123,9 @@ export class RequirementService {
               const txt = await rawRes.text();
               if (txt.length < 250_000) {
                 extractedCodeFiles.push({ path: item.path, content: txt });
-                ProjectRepo.saveFile(projectId, item.path, txt);
+                if (persist && effectiveProjectId) {
+                  ProjectRepo.saveFile(effectiveProjectId, item.path, txt);
+                }
               }
             }
           }
@@ -1177,7 +1193,7 @@ export class RequirementService {
       const detectedCategory = signalInfo.category;
       const report: WebsiteAnalysisReport = {
         id: `rep_${Date.now()}`,
-        projectId,
+        projectId: effectiveProjectId,
         sourceType,
         target,
         status: 'completed',
@@ -1216,17 +1232,19 @@ export class RequirementService {
         createdAt: new Date().toISOString()
       };
 
-      AnalysisRepo.saveReport({
-        projectId,
-        sourceType,
-        target,
-        status: 'completed',
-        report
-      });
+      if (persist && effectiveProjectId) {
+        AnalysisRepo.saveReport({
+          projectId: effectiveProjectId,
+          sourceType,
+          target,
+          status: 'completed',
+          report
+        });
+      }
 
       this.orchestrator.emit({
         type: 'stage_update',
-        projectId,
+        projectId: effectiveProjectId || 'preview',
         capability: 'Requirement Understanding',
         progress: 100,
         message: `Reference inspection completed for ${report.websiteName}.`,
@@ -1238,7 +1256,7 @@ export class RequirementService {
       const errorMsg = err?.message || 'Unable to inspect the target reference.';
       const failedReport: WebsiteAnalysisReport = {
         id: `rep_${Date.now()}`,
-        projectId,
+        projectId: effectiveProjectId,
         sourceType,
         target: url || 'Reference Input',
         status: 'failed',
@@ -1259,18 +1277,20 @@ export class RequirementService {
         createdAt: new Date().toISOString()
       };
 
-      AnalysisRepo.saveReport({
-        projectId,
-        sourceType,
-        target: url || '',
-        status: 'failed',
-        errorMessage: errorMsg,
-        report: failedReport
-      });
+      if (persist && effectiveProjectId && ProjectRepo.getByIdUnsafe(effectiveProjectId)) {
+        AnalysisRepo.saveReport({
+          projectId: effectiveProjectId,
+          sourceType,
+          target: url || '',
+          status: 'failed',
+          errorMessage: errorMsg,
+          report: failedReport
+        });
+      }
 
       this.orchestrator.emit({
         type: 'pipeline_error',
-        projectId,
+        projectId: effectiveProjectId || 'preview',
         capability: 'Requirement Understanding',
         progress: 0,
         message: errorMsg,

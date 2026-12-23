@@ -307,6 +307,7 @@ export const BuildexApi = {
     url?: string;
     githubToken?: string;
     description?: string;
+    referenceMode?: 'recreate' | 'inspiration';
     files?: UploadedInputFile[];
   }) =>
     requestJson<{ project: Project; report: WebsiteAnalysisReport }>(`${API}/creator/analyze-reference`, {
@@ -315,9 +316,10 @@ export const BuildexApi = {
     }),
   getAnalysisReport: (projectId: string) =>
     requestJson<{ report: WebsiteAnalysisReport }>(`${API}/creator/analysis/${projectId}`),
-  recreateFromAnalysis: (projectId: string) =>
+  recreateFromAnalysis: (projectId: string, referenceMode?: 'recreate' | 'inspiration') =>
     requestJson<{ project: Project; config: BuildexProjectConfig }>(`${API}/creator/recreate/${projectId}`, {
-      method: 'POST'
+      method: 'POST',
+      body: JSON.stringify(referenceMode ? { referenceMode } : {})
     }),
 
   // Development Studio: AI Assist, Quality, Sandbox, Export

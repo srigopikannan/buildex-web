@@ -17,6 +17,42 @@ db.exec('PRAGMA foreign_keys = ON;');
 
 export const LOCAL_WORKSPACE_USER_ID = 'usr_local_workspace';
 
+let txDepth = 0;
+
+export function runInTransaction<T>(fn: () => T): T {
+  const isOuter = txDepth === 0;
+  const savepoint = `sp_${txDepth}`;
+  txDepth++;
+  try {
+    if (isOuter) {
+      db.exec('BEGIN IMMEDIATE;');
+    } else {
+      db.exec(`SAVEPOINT ${savepoint};`);
+    }
+    const result = fn();
+    if (isOuter) {
+      db.exec('COMMIT;');
+    } else {
+      db.exec(`RELEASE SAVEPOINT ${savepoint};`);
+    }
+    return result;
+  } catch (err) {
+    try {
+      if (isOuter) {
+        db.exec('ROLLBACK;');
+      } else {
+        db.exec(`ROLLBACK TO SAVEPOINT ${savepoint};`);
+        db.exec(`RELEASE SAVEPOINT ${savepoint};`);
+      }
+    } catch {
+      // ignore rollback failure if connection already rolled back
+    }
+    throw err;
+  } finally {
+    txDepth--;
+  }
+}
+
 export function initDatabase(): void {
   db.exec(`
     CREATE TABLE IF NOT EXISTS users (
